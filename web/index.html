@@ -1079,7 +1079,7 @@ function setStep(n){
   $('#facts').classList.toggle('hide', n !== 1);
   $('#toolkit').classList.toggle('hide', n === 3);
   $('#stepHint').textContent = n === 1
-    ? (MODE === 'text' ? '写满 200 字以上才看得出问题；不到 120 字只给补全建议' : '识别文本大约 1~3 秒')
+    ? (MODE === 'text' ? '太短会先给补全建议、不评分；写清经历与结果才有得评' : '识别文本大约 1~3 秒')
     : (n === 2 ? `评一次约 ${($('#repeat') && $('#repeat').value === '3') ? '1~2 分钟' : '15~45 秒'}` : '');
   $('#workTitle').textContent = n === 1 ? '新建评审' : (n === 2 ? '确认岗位' : '报告已生成');
   $('#workSub').textContent = n === 1
@@ -1144,7 +1144,7 @@ document.querySelectorAll('.seg button').forEach(t => t.onclick = () => {
   $('#pane-text').classList.toggle('hide', MODE !== 'text');
   $('#fileRow').style.display = (MODE === 'file' && PICKED) ? 'flex' : 'none';
   $('#stepHint').textContent = MODE === 'text'
-    ? '写满 200 字以上才看得出问题；不到 120 字只给补全建议'
+    ? '太短会先给补全建议、不评分；写清经历与结果才有得评'
     : '识别文本大约 1~3 秒';
   if (MODE === 'text') $('#paste').focus();
 });
