@@ -25,6 +25,7 @@ import ats_platform  # noqa: E402
 import check_output  # noqa: E402
 import ingest  # noqa: E402
 import quality_gate  # noqa: E402
+import rubric  # noqa: E402
 import run_eval  # noqa: E402
 import version_diff  # noqa: E402
 
@@ -58,6 +59,13 @@ def select_rewrites(doc: dict, resume: str = "") -> tuple[list[dict], int]:
 
 
 PLACEHOLDER_RE = re.compile(r"\[待补充[^\]]*\]")
+# 历史与不同链路出现过三种占位写法（详见 patch_protocol.PLACEHOLDER_RE）：
+# 判断「这一节是不是只给了框架」时三种都要认，否则标题会把占位符说成可替换的句子。
+PLACEHOLDER_MARKS = ("[待补充", "待补：", "«待补")
+
+
+def _has_placeholder(text: str) -> bool:
+    return any(mark in (text or "") for mark in PLACEHOLDER_MARKS)
 
 
 def directly_copyable(rewrite: dict) -> bool:
@@ -390,6 +398,80 @@ def _scoring_basis(doc: dict) -> str:
     return f"{known[effective]}（`{effective}`）权重：{pct}；五维分本身不变，只按权重合总分"
 
 
+def _fmt_weight(w: float) -> str:
+    """权重写成复算式里的小数：0.25 / 0.2 / 0.15（不写 0.2500000001 这种浮点尾巴）。"""
+    txt = f"{w:.4f}".rstrip("0").rstrip(".")
+    whole, _, frac = txt.partition(".")
+    return f"{whole}.{frac.ljust(2, '0')}" if frac else f"{whole}.00"
+
+
+def _fmt_pct(w: float) -> str:
+    """权重百分比：25% / 20% / 12.5%（不写成 25.0%）。"""
+    txt = f"{w * 100:.2f}".rstrip("0").rstrip(".")
+    return f"{txt}%"
+
+
+def _dimension_section(doc: dict) -> list[str]:
+    """五维单项分：把总分的算式摊开，用户能自己按「分×权重×20」复算。
+
+    为什么必须有这一节：报告只有一个总分时，没人能判断它是不是拍脑袋写的。
+    摊开五维分、权重、折算分，再给一行真算出来的复算式，「这个分数可不可信」
+    就从一句无从验证的话，变成一个用户可以自己动手核对的问题。
+
+    维度中文名用 DIM_CN，第五列「这一维看什么」直接取 config/rubric.yaml 的
+    原句——不在这里硬编码中文，改配置时报告跟着走。
+    """
+    dims = doc.get("dimension_scores") or {}
+    try:
+        names = rubric.dimensions()
+        weights = check_output.weights_of(doc)
+    except Exception:  # noqa: BLE001  配置坏了也不能把整份报告弄没
+        return []
+
+    rows: list[tuple[str, int, float]] = []
+    for key in names:
+        item = dims.get(key) if isinstance(dims, dict) else None
+        score = item.get("score") if isinstance(item, dict) else None
+        weight = weights.get(key)
+        # 维度分是 0~5 的整数：缺一维就说明这份结果不完整，整节跳过而不是给半张表
+        if not isinstance(score, int) or isinstance(score, bool) or not 0 <= score <= 5:
+            return []
+        if not isinstance(weight, (int, float)) or isinstance(weight, bool):
+            return []
+        rows.append((key, score, float(weight)))
+    if not rows:
+        return []
+
+    L: list[str] = ["## 五维单项分", ""]
+    L.append("| 维度 | 本次得分 | 权重 | 折算分 | 这一维看什么 |")
+    L.append("| --- | --- | --- | --- | --- |")
+    for key, score, weight in rows:
+        # 说明句里的 | 会把表格撑坏，换成全角竖线
+        what = str(names[key]).replace("|", "／")
+        L.append(
+            f"| {DIM_CN.get(key, key)} | {score} | {_fmt_pct(weight)} "
+            f"| {score * weight * 20:.1f} | {what} |"
+        )
+    L.append("")
+
+    total = sum(score * weight * 20 for _key, score, weight in rows)
+    parts = " + ".join(f"{score}×{_fmt_weight(weight)}×20" for _key, score, weight in rows)
+    # 配置里的权重是百分数整数，乘积都是 0.2 的倍数，不会出现 .5 的平局，加 0.5 取整即可
+    rounded = int(total + 0.5)
+    overall = doc.get("overall_score")
+    if isinstance(overall, int) and not isinstance(overall, bool):
+        if rounded == overall:
+            compare = "与你看到的总分一致"
+        else:
+            compare = (f"与你看到的总分不一致（差了 {abs(rounded - overall)} 分，"
+                       "请以下载的 JSON 为准）")
+    else:
+        compare = "与你看到的总分不一致（总分缺失或不是整数，请以下载的 JSON 为准）"
+    L.append(f"> 复算：{parts} = {total:.1f} → {rounded} 分（{compare}）")
+    L.append("")
+    return L
+
+
 def _trust_line(trust: dict | None) -> str:
     """报告顶部那行「这个分数准不准」。
 
@@ -414,6 +496,17 @@ def _trust_line(trust: dict | None) -> str:
             f"（样本 {counts.get('dataset_size', '?')}/{counts.get('dataset_target', '?')} 份、"
             f"独立打分者 {counts.get('reviewers', '?')}/2 人）。"
             "分数可以当参照，但不要当成准确率。")
+
+
+def _ats_job(job: str) -> str:
+    """平台层用的岗位名：占位句（「未提供（按简历里的求职意向推断）」）不是岗位名。
+
+    拿占位句去正文里搜「关键词」，只会得到一条假警报：
+    「正文里没出现『未提供（按简历里的求职意向推断）』」。当没填处理——平台层就会
+    把关键词标成 unknown 并打印「没填目标岗位」的说明。判据与 thin_resume 一致。
+    """
+    text = (job or "").strip()
+    return "" if "未提供" in text else text
 
 
 def render(
@@ -469,6 +562,9 @@ def render(
         L.append(f"> {summary}")
         L.append("")
 
+    # 紧跟在结论后面：总分怎么来的，用户要能在同一屏里自己验算
+    L.extend(_dimension_section(doc))
+
     # 改版前后对比放在最前面：用户最想知道的就是"我改的有没有用"
     L.extend(version_diff.to_markdown(compare or {}))
 
@@ -487,8 +583,9 @@ def render(
 
     # 平台层：同一份简历投到北森/Moka/智联会被怎么拆（只能从正文判，判不出的标 unknown）
     if resume.strip():
-        rows = ats_platform.evaluate(resume, job)
-        lines = ats_platform.to_markdown(rows, job)
+        ats_job = _ats_job(job)
+        rows = ats_platform.evaluate(resume, ats_job)
+        lines = ats_platform.to_markdown(rows, ats_job)
         if lines:
             L.append("## 招聘系统（ATS）能不能读出来")
             L.append("")
@@ -503,14 +600,24 @@ def render(
     ]
     dropped = max(dropped, len(rewrite_filters))
     needs_confirm = any(
-        r.get("needs_user_confirm") is True or PLACEHOLDER_RE.search(r.get("rewritten") or "")
+        r.get("needs_user_confirm") is True or _has_placeholder(r.get("rewritten") or "")
         for r in rewrites
     )
 
     if rewrites:
-        L.append("## 三处建议改写（确认事实后再替换）" if needs_confirm
-                 else "## 三处可以直接替换的写法")
+        n = len(rewrites)
+        # 全篇都是占位符时，这一节给的是「框架」而不是能直接粘的句子：标题必须诚实，
+        # 否则用户会以为复制就能投。条数按实际来，不写死「三处」。
+        placeholder_n = sum(1 for r in rewrites if _has_placeholder(r.get("rewritten") or ""))
+        if placeholder_n == n:
+            L.append(f"## {n} 条改写框架（先补事实，别直接复制）")
+        else:
+            L.append(f"## {n} 条建议改写（确认事实后再替换）" if needs_confirm
+                     else f"## {n} 条可以直接替换的写法")
         L.append("")
+        if 0 < placeholder_n < n:
+            L.append(f"> 其中 {placeholder_n} 条还带 [待补充] 占位符，补完事实再粘。")
+            L.append("")
         for i, r in enumerate(rewrites, 1):
             L.append(f"**{i}. {r.get('section', '经历')}**")
             L.append("")
@@ -580,7 +687,6 @@ def render(
         L.append("> 自检提示（不影响阅读）：" + "；".join(x[:40] for x in soft[:2]))
         L.append("")
 
-    rest = len(doc.get("issues") or []) - 0
     L.append("---")
     L.append("")
     issue_filters = [
@@ -589,8 +695,8 @@ def render(
     if issue_filters:
         L.append(f"> 另有 {len(issue_filters)} 条问题因无法回指原文或建议不可执行，已从报告中撤下。")
         L.append("")
-    tail = f"完整评审（{rest} 条问题、{len(doc.get('number_audit') or [])} 个待核数字）见同名 .json 文件。"
-    L.append(tail)
+    # 只说「见同名 .json」，用户不知道去哪找；把页面上的按钮写出来，才是可点击的说法
+    L.append("> 完整结构化结果（含每维细项、可直接核对）：页面上点「下载 .json」。")
     if notes:
         L.append("")
         L.append("处理说明：" + "；".join(notes))

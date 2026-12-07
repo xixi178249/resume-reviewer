@@ -775,7 +775,8 @@
 
   loadPrefs();
   fetch('/api/health').then(r => r.json()).then(h => {
-    $('#verNote').textContent = 'v' + h.version + ' · rubric ' + (h.rubric_version || '?')
+    // 产品版本与量表版本分开写：页面上只有 v1.8 时，用户会以为那就是产品版本。
+    $('#verNote').textContent = 'v' + h.version + ' · 量表 ' + (h.rubric_version || '?')
       + (h.retention === 'ephemeral' ? ' · 不留历史' : '');
   }).catch(() => {});
   // 带 chat_id 进来就直接接上上次的版本链，不用再点一次「发送」

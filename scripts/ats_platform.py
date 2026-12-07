@@ -152,12 +152,29 @@ def summary(rows: list[dict]) -> dict[str, int]:
 
 _MARK = {OK: "✓", MISSING: "✗", UNKNOWN: "?"}
 _WORD = {OK: "已满足", MISSING: "没满足", UNKNOWN: "判不出"}
+_KEYWORD_NOTE = "这是同一个问题，下面不在每个平台重复。"
+
+
+def _keyword_platforms(rows: list[dict]) -> list[str]:
+    """哪些平台的关键词检查判成了 missing（它们的 why 是同一句话）。"""
+    return [
+        row["label"]
+        for row in rows
+        if any(c.get("id", "").startswith("keywords_") and c.get("status") == MISSING
+               for c in row.get("checks") or [])
+    ]
 
 
 def to_markdown(rows: list[dict], job: str = "") -> list[str]:
-    """渲染成报告里的一节（不含标题，由 review.py 决定放哪）。"""
+    """渲染成报告里的一节（不含标题，由 review.py 决定放哪）。
+
+    为什么理由要全局去重：关键词那条的 why 是同一句话，逐平台重复 4~5 次，读者
+    会以为有 4~5 个问题；同一个理由只说一次、平台列表里指回上面那条总项，
+    才看得出「这只是同一件事」。其余 why 第二次出现起写「（同上）」。
+    """
     if not rows:
         return []
+    job_s = (job or "").strip()
     cnt = summary(rows)
     L: list[str] = []
     L.append(
@@ -165,9 +182,19 @@ def to_markdown(rows: list[dict], job: str = "") -> list[str]:
         f"✓ {cnt[OK]} 条已满足、✗ {cnt[MISSING]} 条没满足、? {cnt[UNKNOWN]} 条要你自己核。"
     )
     L.append("")
-    if not job.strip():
+    if not job_s:
         L.append("> 没填目标岗位，所以「关键词」那几条一律标成「判不出」——不猜。")
         L.append("")
+    else:
+        # 同一个「没出现岗位关键词」的结论先合并成一条，写在平台列表之前
+        hit = _keyword_platforms(rows)
+        if hit:
+            L.append(
+                f"- ✗ 关键词：正文里没出现「{job_s}」——{'、'.join(hit)} 这些靠关键词"
+                f"检索的平台会吃亏。{_KEYWORD_NOTE}"
+            )
+            L.append("")
+    seen_why: set[str] = set()
     for row in rows:
         L.append(f"### {row['label']}")
         L.append("")
@@ -178,8 +205,18 @@ def to_markdown(rows: list[dict], job: str = "") -> list[str]:
             word = _WORD[c["status"]]
             if c["status"] == OK:
                 L.append(f"- {mark} {word}：{c['text']}")
-            else:
-                L.append(f"- {mark} {word}：{c['text']}　——　{c['why']}")
+                continue
+            if job_s and c["status"] == MISSING and c["id"].startswith("keywords_"):
+                # 已由上面那条总项覆盖，这里只指回去，不再重复整句 why
+                L.append(f"- {mark} {word}：{c['text']}（理由见上面的关键词总项）")
+                continue
+            why = (c.get("why") or "").strip()
+            if why and why in seen_why:
+                L.append(f"- {mark} {word}：{c['text']}　——　（同上）")
+                continue
+            if why:
+                seen_why.add(why)
+            L.append(f"- {mark} {word}：{c['text']}　——　{why}")
         L.append("")
     L.append(
         "> 这些是公开信息与实测经验的总结，**不是任何平台的官方文档**；"

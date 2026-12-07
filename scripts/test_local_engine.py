@@ -25,6 +25,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import check_output as co  # noqa: E402
 import local_engine as le  # noqa: E402
 import quality_gate  # noqa: E402
+import review as review_mod  # noqa: E402
+import rubric  # noqa: E402
 import validate_schema  # noqa: E402
 
 SAMPLES = ROOT / "samples" / "txt"
@@ -389,6 +391,128 @@ class ReportPipelineTest(unittest.TestCase):
         entry = review_mod.summary_of(doc) if hasattr(review_mod, "summary_of") else None
         if entry is not None:
             self.assertEqual(entry.get("engine") or "local-rules", "local-rules")
+
+
+class DimensionReportTest(unittest.TestCase):
+    """报告要能自己验算：五维分、权重、折算分、复算行，以及标题不写死条数。
+
+    为什么单独一套：报告会被截图、被转发，只有一个总分时没人能判断它是不是
+    拍脑袋写的。这里钉住「总分 = Σ 维度分×权重×20」在报告里是**真算的**，
+    而不是印上去的一行字。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = le.build(GOOD, "后端开发工程师")
+
+    def _render(self, doc, job="后端开发工程师"):
+        return review_mod.render(doc, Path("r.txt"), job, ["local"], [], GOOD)
+
+    def test_section_lists_five_dimensions_from_rubric(self):
+        md = self._render(self.doc)
+        self.assertIn("## 五维单项分", md)
+        dims = rubric.dimensions()
+        weights = co.weights_of(self.doc)
+        # 中文短标签的键集必须跟着配置走，否则改 rubric.yaml 报告就漂移
+        self.assertEqual(set(review_mod.DIM_CN), set(dims))
+        for key, label in review_mod.DIM_CN.items():
+            score = self.doc["dimension_scores"][key]["score"]
+            self.assertIn(f"| {label} | {score} |", md)
+            # 折算分保留 1 位小数（20.0 而不是 20 或 20.00）
+            self.assertIn(f"| {score * weights[key] * 20:.1f} |", md)
+            self.assertIn(dims[key], md)  # 「这一维看什么」必须是配置里的原句
+
+    def test_recalc_line_is_real_arithmetic(self):
+        md = self._render(self.doc)
+        line = next(x for x in md.split("\n") if x.startswith("> 复算："))
+        weights = co.weights_of(self.doc)
+        total = sum(
+            self.doc["dimension_scores"][k]["score"] * weights[k] * 20
+            for k in rubric.dimensions()
+        )
+        self.assertIn("=", line)
+        self.assertIn(" + ", line)  # 各项用 " + " 连接，方便拿计算器对着加
+        self.assertIn(f"= {total:.1f} → ", line)
+        self.assertIn(f"→ {int(total + 0.5)} 分（", line)
+        self.assertTrue(line.rstrip().endswith("）"), line)
+        self.assertIn("与你看到的总分一致", line)
+
+    def test_recalc_mismatch_is_called_out(self):
+        doc = copy.deepcopy(self.doc)
+        doc["overall_score"] += 3
+        md = self._render(doc)
+        self.assertIn("不一致", md)
+        self.assertIn("差了 3 分", md)
+        self.assertIn("请以下载的 JSON 为准", md)
+
+    def test_missing_dimension_scores_skips_section(self):
+        # 老结果 / 规则引擎异常：缺维度分时整节跳过，不能抛异常也不能给半张表
+        doc = copy.deepcopy(self.doc)
+        doc["dimension_scores"] = {}
+        self.assertNotIn("## 五维单项分", self._render(doc))
+        partial = copy.deepcopy(self.doc)
+        keep = next(iter(partial["dimension_scores"]))
+        partial["dimension_scores"] = {keep: partial["dimension_scores"][keep]}
+        self.assertNotIn("## 五维单项分", self._render(partial))
+
+    def test_rewrite_title_counts_actual_rows(self):
+        doc = copy.deepcopy(self.doc)
+        doc["rewrites"] = [{
+            "section": "技能",
+            "original": "Java、Go",
+            "rewritten": "Java、Go（按岗位要求排序）",
+            "rationale": "把岗位最看重的语言放前面",
+            "needs_user_confirm": True,
+            "fact_delta": "wording",
+        }]
+        md = self._render(doc)
+        self.assertIn("## 1 条建议改写（确认事实后再替换）", md)
+        self.assertNotIn("三处", md)
+
+    def test_zero_rewrites_hides_section(self):
+        doc = copy.deepcopy(self.doc)
+        doc["rewrites"] = []
+        md = self._render(doc)
+        self.assertNotIn("建议改写", md)
+        self.assertNotIn("改写框架", md)
+
+    def test_all_placeholder_rewrites_say_framework(self):
+        # 全是占位符时给的是「框架」，标题不能叫「可以直接替换的写法」
+        doc = copy.deepcopy(self.doc)
+        doc["rewrites"] = doc["rewrites"][:2]
+        self.assertTrue(all("[待补充" in r["rewritten"] for r in doc["rewrites"]))
+        md = self._render(doc)
+        self.assertIn("## 2 条改写框架（先补事实，别直接复制）", md)
+        self.assertNotIn("可以直接替换", md)
+
+    def test_partial_placeholder_rewrites_add_note(self):
+        doc = copy.deepcopy(self.doc)
+        doc["rewrites"] = [
+            doc["rewrites"][0],
+            {"section": "技能", "original": "Java、Go",
+             "rewritten": "Java、Go（按岗位要求排序）",
+             "rationale": "把岗位最看重的语言放前面",
+             "needs_user_confirm": True, "fact_delta": "wording"},
+        ]
+        md = self._render(doc)
+        self.assertIn("> 其中 1 条还带 [待补充] 占位符，补完事实再粘。", md)
+        self.assertIn("## 2 条建议改写（确认事实后再替换）", md)
+
+    def test_footer_points_at_download_button(self):
+        md = self._render(self.doc)
+        self.assertIn(
+            "> 完整结构化结果（含每维细项、可直接核对）：页面上点「下载 .json」。", md
+        )
+        self.assertNotIn("见同名 .json 文件", md)
+
+    def test_placeholder_job_is_treated_as_missing(self):
+        # --job 的默认值是「未提供（按简历里的求职意向推断）」，它不是岗位名：
+        # 拿它去正文里搜关键词，只会得到一条「没出现『未提供…』」的假警报
+        self.assertEqual(review_mod._ats_job("未提供（按简历里的求职意向推断）"), "")
+        self.assertEqual(review_mod._ats_job(" 后端开发工程师 "), "后端开发工程师")
+        md = self._render(self.doc, job="未提供（按简历里的求职意向推断）")
+        self.assertIn("没填目标岗位", md)
+        self.assertNotIn("正文里没出现「未提供", md)
 
 
 if __name__ == "__main__":

@@ -44,7 +44,7 @@
   .nav svg{flex:none;opacity:.9}
   .side-sep{height:1px;background:rgba(255,255,255,.07);margin:2px 4px}
   .side-label{font-size:11px;letter-spacing:.8px;color:#7183a3;padding:0 8px;text-transform:uppercase}
-  .hist{flex:1;overflow:auto;display:flex;flex-direction:column;gap:4px;margin:0 -2px}
+  .hist{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:4px;margin:0 -2px}
   .hist-row{display:flex;align-items:center;gap:2px}
   .hist-item{display:flex;gap:8px;align-items:center;min-height:40px;padding:8px 9px;border-radius:8px;cursor:pointer;
     font-size:12.5px;color:#b9c5d8;border:1px solid transparent;background:transparent;text-align:left;min-width:0;flex:1}
@@ -141,8 +141,36 @@
   .err{background:var(--bad-weak);border:1px solid #fecaca;color:#991b1b;padding:10px 13px;
     border-radius:10px;font-size:13px;margin-top:12px;white-space:pre-wrap}
 
-  /* ---------- 浮动工具条 ---------- */
-  .toolkit{position:sticky;bottom:10px;margin-top:auto;background:rgba(255,255,255,.92);
+  /* 报告里的 markdown 表格（v2.7.2 起有「五维单项分」） */
+  .tbl-wrap{overflow:auto;margin:10px 0 12px;border:1px solid var(--line);border-radius:10px}
+  .tbl-wrap table{border-collapse:collapse;width:100%;font-size:12.5px}
+  .tbl-wrap th,.tbl-wrap td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  .tbl-wrap th{background:#f6f7f9;color:var(--ink2);font-weight:700;white-space:nowrap}
+  .tbl-wrap tr:last-child td{border-bottom:0}
+  .tbl-wrap td:nth-child(2),.tbl-wrap td:nth-child(3),.tbl-wrap td:nth-child(4){
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  /* 规则引擎报告提示：一条就够，不要占掉半个首屏 */
+  .rr-note{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;
+    padding:8px 11px;font-size:12px;line-height:1.65;margin-bottom:10px}
+  .rr-note b{font-weight:700}
+
+  /* ---------- 冷启动提示 ----------
+     Render 免费实例空闲会休眠，首屏可能等 30~60 秒。以前这段时间是纯白屏，
+     用户以为坏了。现在从第一秒起就告诉他「在连、等了多久、为什么慢」。 */
+  .wake{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:80;
+    background:#0f172a;color:#fff;border-radius:999px;padding:9px 18px;font-size:13px;
+    box-shadow:0 10px 30px -12px rgba(15,23,42,.5);display:flex;align-items:center;gap:9px;
+    max-width:min(92vw,560px)}
+  .wake.hide{display:none}
+  .wake i{width:7px;height:7px;border-radius:50%;background:#a78bfa;flex:none;
+    animation:wakePulse 1.1s ease-in-out infinite}
+  @keyframes wakePulse{0%,100%{opacity:.3}50%{opacity:1}}
+
+  /* ---------- 工具条 ----------
+     以前是 position:sticky，窗口矮（约 1455×900 及以下）时会浮在表单上方，
+     把「目标行业」下拉挡住点不到。改回正常流：它永远排在表单后面，不遮任何控件。 */
+  .toolkit{position:relative;margin-top:18px;background:rgba(255,255,255,.92);
     border:1px solid #e3e0f7;border-radius:15px;padding:12px 14px;
     box-shadow:0 12px 34px -16px rgba(124,92,252,.45),0 0 0 4px rgba(124,92,252,.06);
     backdrop-filter:blur(10px)}
@@ -362,6 +390,7 @@
 
   /* ---------- 响应式 ---------- */
   @media (max-width:1180px){
+  .rr-note-more{display:none}
     .app{grid-template-columns:76px minmax(0,1fr) 400px}
     .brand span.txt,.nav span,.side-label,.hist,.side-foot{display:none}
     .nav{justify-content:center;padding:10px}
@@ -401,6 +430,10 @@
 </head>
 <body>
 
+<div class="wake hide" id="wake" role="status" aria-live="polite">
+  <i></i><span id="wakeText">正在连接服务…</span>
+</div>
+
 <div class="app">
   <!-- 页面最上方通栏：评测方式 + API Key。放最上面，打开页面第一眼就看得到 -->
   <div class="topbar" id="topbar">
@@ -409,11 +442,11 @@
       <div class="mode-pick" role="radiogroup" aria-label="选择评测方式">
         <button type="button" class="mode-card" id="modeLlm" data-mode="llm" role="radio" aria-checked="false">
           <span class="mc-head"><span class="mc-name">AI 深度评审</span><span class="mc-check">✓</span></span>
-          <span class="mc-sub">要填 Key · 15~45 秒</span>
+          <span class="mc-sub">要填 Key · 通常 15~45 秒</span>
         </button>
         <button type="button" class="mode-card" id="modeLocal" data-mode="local" role="radio" aria-checked="false">
           <span class="mc-head"><span class="mc-name">基础评测</span><span class="mc-check">✓</span></span>
-          <span class="mc-sub">不用 Key · 1~3 秒免费</span>
+          <span class="mc-sub">不用 Key · 通常 1~5 秒</span>
         </button>
       </div>
     </div>
@@ -429,7 +462,7 @@
       </div>
       <div class="key-status" id="keyStatus"></div>
       <div class="key-status show hint" id="noKeyHint">
-        <span>没有 Key？上面点「<strong>基础评测</strong>」，1~3 秒免费出报告（不调模型）。</span>
+        <span>没有 Key？上面点「<strong>基础评测</strong>」，通常 1~5 秒免费出报告（不调模型）。</span>
         <button type="button" class="btn ghost sm" id="useLocal">切到基础评测</button>
       </div>
       <div class="key-note" id="keyNote">
@@ -442,7 +475,7 @@
     <div class="key-note diff-box hide" id="localNote">
       <div class="diff-row">
         <span class="diff-tag off">已选基础评测</span>
-        <div>这次<strong>不会把简历发给任何模型</strong>，也不花任何额度：只在服务器上按规则算一遍，1~3 秒出结果。
+        <div>这次<strong>不会把简历发给任何模型</strong>，也不花任何额度：只在服务器上按规则算一遍，通常 1~5 秒出结果。
         如果你想要语义点评和可直接替换的改写，切到「AI 深度评审」并填上你自己的 Key。</div>
       </div>
     </div>
@@ -456,7 +489,7 @@
             <strong>不调任何模型</strong>：查排版、结构、字数与量化率、JD 关键词覆盖、
             弱动词、缺失章节这些<strong>能机械判定</strong>的硬指标。
             <br>改写给的是「原文 + <code>[待补充：…]</code> 占位符」的脚手架，<strong>不替你编数字</strong>。
-            <br>耗时 1~3 秒，零成本。<strong>拿不到</strong>：措辞好不好、有没有说服力、面试官会追问什么。
+            <br>耗时通常 1~5 秒，零成本。<strong>拿不到</strong>：措辞好不好、有没有说服力、面试官会追问什么。
           </div>
         </div>
         <div class="diff-row">
@@ -501,7 +534,7 @@
       <span class="logo">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-11Z" stroke="#fff" stroke-width="1.6"/><path d="M8.5 12.2l2.3 2.3 4.7-4.8" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </span>
-      <span class="txt">简历评审助手<small>本地应用 · 文本脱敏后交由模型评审</small></span>
+      <span class="txt">简历评审助手<small id="brandSub">文本脱敏后交由模型评审</small></span>
     </div>
 
     <nav style="display:flex;flex-direction:column;gap:4px">
@@ -523,6 +556,8 @@
     <div class="side-foot">
       <div><b>隐私</b>　文本脱敏后发模型；图片需你确认；<span id="privacyReports">本地报告在 <code style="color:#93a4bf">reports/</code></span></div>
       <div><b>不预测</b>　不给通过率，不代写正文</div>
+      <div><b>反馈</b>　<a href="https://github.com/xixi178249/resume-reviewer/issues"
+        target="_blank" rel="noopener">发现问题 / 提建议</a>　报告里说错的，直接告诉我</div>
       <div><b>规则</b>　<a href="/rules" target="_blank" rel="noopener">评分规则公开</a>　分数怎么算，你自己能核</div>
     </div>
   </aside>
@@ -553,7 +588,7 @@
     <div class="work-head">
       <div>
         <h1 id="workTitle">新建评审</h1>
-        <p id="workSub">上传一份简历，15~45 秒给出能改的一页</p>
+        <p id="workSub">上传一份简历：基础评测 1~5 秒，AI 深评 15~45 秒</p>
       </div>
       <div class="steps" id="steps">
         <span class="step-chip on" data-step="1"><i>1</i>上传</span>
@@ -696,6 +731,7 @@
         <button class="btn ghost" id="copyAll">复制报告</button>
         <a class="btnlink" id="dlMd">下载 .md</a>
         <a class="btnlink" id="dlDocx">下载 .docx</a>
+        <a class="btnlink" id="dlJson" title="完整结构化结果，可直接核对每个分数">下载 .json</a>
       </div>
     </section>
 
@@ -732,6 +768,37 @@
 <script>
 const $ = s => document.querySelector(s);
 
+// 字数门槛的唯一来源是 config/rubric.yaml 的 thin 段，页面初值只是兜底，
+// 打开后立刻用 /api/health 返回的真实值覆盖——三处文案不许各写各的。
+const THIN = {min_chars:40, advisory_max:120};
+
+// 冷启动提示：只负责「告诉用户在等什么」，不假装进度。
+const wakeOverlay = (() => {
+  let timer = null, t0 = 0;
+  function tick(){
+    const box = $('#wake'); if (!box) return;
+    const s = Math.round((Date.now() - t0) / 1000);
+    const txt = $('#wakeText'); if (!txt) return;
+    txt.textContent = s < 20
+      ? `正在连接服务…已等 ${s} 秒`
+      : `正在唤醒服务（免费实例空闲后会休眠，首次唤醒约 30~60 秒），已等 ${s} 秒…`;
+  }
+  return {
+    start(){ const box = $('#wake'); if (!box) return; t0 = Date.now();
+      box.classList.remove('hide'); tick(); timer = setInterval(tick, 1000); },
+    stop(){ if (timer) { clearInterval(timer); timer = null; }
+      const box = $('#wake'); if (box) box.classList.add('hide'); },
+  };
+})();
+
+// 页头原来把部署方式写死了，公网访问时是错的：按实际访问地址说清楚。
+function applyDeployment(meta){
+  const sub = $('#brandSub'); if (!sub) return;
+  const local = ['localhost', '127.0.0.1', '::1', ''].includes(location.hostname);
+  const ver = meta && meta.version ? ` v${meta.version}` : '';
+  sub.textContent = (local ? '本机运行' : '在线版') + ver + ' · 文本脱敏后交由模型评审';
+}
+
 // ---------- 启动自检 ----------
 (function netCheck(){
   const banner = $('#netBanner');
@@ -743,14 +810,19 @@ const $ = s => document.querySelector(s);
          '<code>.\\run_web.ps1</code>');
     return;
   }
+  wakeOverlay.start();
   fetch('/api/health', {cache:'no-store'}).then(r => r.json()).then(d => {
     if (!d.ok) throw new Error('bad');
+    wakeOverlay.stop();
+    if (d.thin) Object.assign(THIN, d.thin);
+    applyDeployment(d);
     if (d.mock) show('当前是 <b>MOCK 模式</b>，评审结果是假数据。去掉 --mock 重启才是真实评审。');
     ENGINE_META = d;
     applyRetention(d);
     updateKeyHints();
     fillIndustries(d.industries);
   }).catch(() => {
+    wakeOverlay.stop();
     const hint = location.hostname === 'localhost'
       ? '（用 <code>localhost</code> 有时会走 IPv6，换成 <code>127.0.0.1</code> 试试）' : '';
     show('<b>连不上本地服务</b>：' + esc(location.origin) + ' ' + hint + '<br>' +
@@ -880,7 +952,7 @@ function updateKeyHints(){
   // 标准版本写死在页面上（来自 /api/health），让"换 key 不改标准"这件事可核对
   const rl = $('#rubricLine');
   if (rl && ENGINE_META && ENGINE_META.rubric_version){
-    rl.innerHTML = '两种方式<strong>用的是同一套评价标准</strong>（当前 <code>'
+    rl.innerHTML = '两种方式<strong>用的是同一套评价标准</strong>（量表 <code>'
       + esc(String(ENGINE_META.rubric_version)) + '</code>）：同样的 5 个维度、同样的权重、同样的通过线。'
       + '换 key、换模型、换接口地址，都不会改动标准本身。';
   }
@@ -1007,11 +1079,11 @@ function setStep(n){
   $('#facts').classList.toggle('hide', n !== 1);
   $('#toolkit').classList.toggle('hide', n === 3);
   $('#stepHint').textContent = n === 1
-    ? (MODE === 'text' ? '建议至少 200 字，太短看不出问题' : '识别文本大约 1~3 秒')
+    ? (MODE === 'text' ? '写满 200 字以上才看得出问题；不到 120 字只给补全建议' : '识别文本大约 1~3 秒')
     : (n === 2 ? `评一次约 ${($('#repeat') && $('#repeat').value === '3') ? '1~2 分钟' : '15~45 秒'}` : '');
   $('#workTitle').textContent = n === 1 ? '新建评审' : (n === 2 ? '确认岗位' : '报告已生成');
   $('#workSub').textContent = n === 1
-    ? '上传一份简历，15~45 秒给出能改的一页'
+    ? '上传一份简历：基础评测 1~5 秒，AI 深评 15~45 秒'
     : (n === 2 ? '填岗位和 JD，越具体越能算清"够不够这个岗"' : '报告在中间，下载与复制都在下面');
 }
 
@@ -1072,7 +1144,8 @@ document.querySelectorAll('.seg button').forEach(t => t.onclick = () => {
   $('#pane-text').classList.toggle('hide', MODE !== 'text');
   $('#fileRow').style.display = (MODE === 'file' && PICKED) ? 'flex' : 'none';
   $('#stepHint').textContent = MODE === 'text'
-    ? '建议至少 200 字，太短看不出问题' : '识别文本大约 1~3 秒';
+    ? '写满 200 字以上才看得出问题；不到 120 字只给补全建议'
+    : '识别文本大约 1~3 秒';
   if (MODE === 'text') $('#paste').focus();
 });
 
@@ -1113,7 +1186,8 @@ $('#extractBtn').onclick = async () => {
     let payload;
     if (MODE === 'text'){
       const t = $('#paste').value.trim();
-      if (t.length < 80) throw new Error('文本太短，至少要 80 个字');
+      if (t.length < THIN.min_chars) throw new Error(`文本太短：至少 ${THIN.min_chars} 个字，`
+        + `${THIN.min_chars}~${THIN.advisory_max} 字会给「先补哪些信息」的建议，不硬打分`);
       payload = {text:t, name:'粘贴的简历'};
     } else {
       if (!PICKED) throw new Error('还没有选择文件');
@@ -1271,7 +1345,7 @@ $('#reviewBtn').onclick = async () => {
   btn.disabled = true;
   T0 = Date.now();
   const reps = REVIEW_MODE === 'llm' ? (parseInt($('#repeat').value, 10) || 1) : 1;
-  const eta = REVIEW_MODE !== 'llm' ? '通常 1~3 秒'
+  const eta = REVIEW_MODE !== 'llm' ? '通常 1~5 秒'
     : (reps === 1 ? '通常 15~45 秒' : '3 次评审，通常 1~2 分钟');
   TIMER = setInterval(() => {
     $('#wait').textContent = `已用 ${Math.round((Date.now()-T0)/1000)} 秒（${eta}）`;
@@ -1450,6 +1524,10 @@ function render(md, errors, extra){
     $('#dlMd').href = rid ? `/api/download?id=${encodeURIComponent(rid)}&kind=md` : '#';
     $('#dlMd').classList.toggle('hide', !rid);
   }
+  if ($('#dlJson')){
+    $('#dlJson').href = rid ? `/api/download?id=${encodeURIComponent(rid)}&kind=json` : '#';
+    $('#dlJson').classList.toggle('hide', !rid);
+  }
   if ($('#dlDocx')){
     $('#dlDocx').href = rid ? `/api/download?id=${encodeURIComponent(rid)}&kind=docx` : '#';
     $('#dlDocx').classList.toggle('hide', !rid);
@@ -1487,11 +1565,11 @@ function render(md, errors, extra){
   const box = $('#out');
   box.innerHTML = '';
   if (extra.engine === 'local-rules'){
+    // 评测报告反馈：这条黄色提示原本占首屏近一半。压成一行，窄屏只留前半句。
     const warn = document.createElement('div');
-    warn.className = 'err';
-    warn.style.cssText = 'background:#fffbeb;border-color:#fde68a;color:#92400e';
-    warn.textContent = '这份报告由本地规则引擎生成（没有调用任何大模型）：结构、排版、关键词、量化、动词强度是硬的，'
-      + '但「这段话有没有说服力」「面试官会怎么追问」这类判断它给不了。要看那部分，请在上面填自己的 API Key 重评一次。';
+    warn.className = 'rr-note';
+    warn.innerHTML = '<b>规则引擎出的报告</b>（没调模型）：结构、排版、关键词、量化是硬的；'
+      + '<span class="rr-note-more">但「有没有说服力」「面试官会怎么追问」给不了，要那部分请填自己的 Key 重评。</span>';
     box.appendChild(warn);
   }
 
@@ -1573,12 +1651,17 @@ function fallbackCopy(text){
 function mdToHtml(md){
   const lines = String(md || '').replace(/\r\n?/g, '\n').split('\n');
   let out = [], inUl = false, inCode = false;
+  // 表格：报告从 v2.7.2 起带「五维单项分」表，原来的渲染器只认段落和列表，
+  // 表格会被当成一行行竖线文本喷出来——补一个最小的 GFM 表格分支就够了。
+  const isRow = l => /^\s*\|.*\|\s*$/.test(l);
+  const isSep = l => /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(l) && l.includes('-');
+  const cells = l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
   const inline = s => esc(s)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
 
-  for (const raw of lines){
-    const line = raw;
+  for (let i = 0; i < lines.length; i++){
+    const line = lines[i];
     if (/^```/.test(line)){
       if (inCode){ out.push('</pre>'); inCode = false; }
       else { out.push('<pre class="code">'); inCode = true; }
@@ -1591,6 +1674,20 @@ function mdToHtml(md){
       out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`); continue; }
     if (/^>\s?/.test(line)){ if(inUl){out.push('</ul>');inUl=false;}
       out.push(`<blockquote>${inline(line.replace(/^>\s?/,''))}</blockquote>`); continue; }
+    if (isRow(line) && i + 1 < lines.length && isSep(lines[i + 1])){
+      if (inUl){ out.push('</ul>'); inUl = false; }
+      const block = [];
+      while (i < lines.length && isRow(lines[i])){ block.push(lines[i]); i++; }
+      i -= 1;  // 外层 for 还要 i++，退回来一格才不会吞掉表格后的第一行
+      const head = cells(block[0]);
+      out.push('<div class="tbl-wrap"><table><thead><tr>'
+        + head.map(c => `<th>${inline(c)}</th>`).join('') + '</tr></thead><tbody>');
+      for (const row of block.slice(2)){
+        out.push('<tr>' + cells(row).map(c => `<td>${inline(c)}</td>`).join('') + '</tr>');
+      }
+      out.push('</tbody></table></div>');
+      continue;
+    }
     const li = line.match(/^\s*-\s+(.*)$/);
     if (li){ if(!inUl){out.push('<ul>');inUl=true;} out.push(`<li>${inline(li[1])}</li>`); continue; }
     if (inUl){ out.push('</ul>'); inUl=false; }

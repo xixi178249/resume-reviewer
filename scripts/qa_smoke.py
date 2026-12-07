@@ -236,7 +236,7 @@ def test_contract(base: str, mock: bool) -> str | None:
         return None
     rep = rv.get("report") or ""
     check("报告有分数", isinstance(rv.get("score"), int), f"score={rv.get('score')}")
-    check("报告含三处改写", "## 三处" in rep)
+    check("报告含改写节", "条改写框架" in rep or "条建议改写" in rep or "条可以直接替换的写法" in rep)
     check("报告含今天要做的事", "今天先做这一件事" in rep)
     check("返回 gates 结构", isinstance(rv.get("gates"), dict) and "hr" in rv["gates"], str(rv.get("gates")))
     paste = rv.get("paste") or ""

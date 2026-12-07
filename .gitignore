@@ -49,3 +49,6 @@ logs_tunnel.*
 bench/
 
 samples/eval/handouts/
+
+# 本地一次性的对外材料生成器（作品集 PDF 等），不进仓库
+research/

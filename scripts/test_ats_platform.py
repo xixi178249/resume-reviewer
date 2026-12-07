@@ -190,5 +190,72 @@ class PromptWiringTest(unittest.TestCase):
         self.assertIn("不是任何平台的官方文档", md)
 
 
+class WhyDedupeTest(unittest.TestCase):
+    """同一个理由只说一次：关键词合并成一条总项，其余 why 第二次起写「（同上）」。
+
+    评测报告点名过：关键词那句 why 逐平台重复 4~5 次，读者会以为有 4~5 个问题。
+    这里钉住的是「同一句话全节最多出现一次」——把去重逻辑删掉，这些断言会变红。
+    """
+
+    JOB = "产品经理"  # GOOD 正文里没有「产品经理」，5 个平台的关键词检查都会是 missing
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = A.evaluate(GOOD, cls.JOB)
+        cls.md = "\n".join(A.to_markdown(cls.rows, cls.JOB))
+        cls.whys = {
+            c["why"] for row in cls.rows for c in row["checks"] if c["status"] != A.OK
+        }
+
+    def test_keyword_summary_appears_once_before_platforms(self):
+        note = "这是同一个问题，下面不在每个平台重复"
+        self.assertIn(note, self.md)
+        self.assertEqual(self.md.count(note), 1, "关键词总项只应写一次")
+        self.assertLess(self.md.index(note), self.md.index("### "), "总项必须在平台列表之前")
+        self.assertIn(f"正文里没出现「{self.JOB}」", self.md)
+
+    def test_keyword_why_is_not_repeated_per_platform(self):
+        # 逐平台重复的那句 why 应该完全消失，只留一条合并后的总项
+        self.assertEqual(self.md.count("按关键词检索的平台命中率会低"), 0)
+
+    def test_every_why_rendered_at_most_once(self):
+        for why in self.whys:
+            self.assertLessEqual(
+                self.md.count(why), 1, f"这句理由在 ATS 节里重复了：{why[:20]}"
+            )
+
+    def test_repeated_why_uses_same_as_above(self):
+        # 「版面」这条 why 在 4 个平台都会判 unknown：第一次完整，后面必须写（同上）
+        self.assertIn("版面（分栏、表格、页眉页脚）在正文里看不到", self.md)
+        self.assertIn("（同上）", self.md)
+
+    def test_covered_keyword_rows_point_to_summary(self):
+        covered = sum(
+            1 for row in self.rows for c in row["checks"]
+            if c["id"].startswith("keywords_") and c["status"] == A.MISSING
+        )
+        self.assertGreaterEqual(covered, 2, "这组数据应该触发多个平台的关键词检查")
+        self.assertEqual(self.md.count("（理由见上面的关键词总项）"), covered)
+
+    def test_affected_platform_labels_are_joined(self):
+        hit = [
+            row["label"] for row in self.rows
+            if any(c["id"].startswith("keywords_") and c["status"] == A.MISSING
+                   for c in row["checks"])
+        ]
+        self.assertGreaterEqual(len(hit), 2)
+        self.assertIn("、".join(hit), self.md)
+
+    def test_every_platform_heading_still_present(self):
+        for row in self.rows:
+            self.assertIn(f"### {row['label']}", self.md)
+
+    def test_without_job_keeps_unknown_note(self):
+        md = "\n".join(A.to_markdown(A.evaluate(GOOD, ""), ""))
+        self.assertIn("没填目标岗位", md)
+        self.assertIn("不猜", md)
+        self.assertNotIn("这是同一个问题", md)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

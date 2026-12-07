@@ -1833,6 +1833,9 @@ class Handler(BaseHTTPRequestHandler):
                 "modes": ["llm", "local"],          # 页面上两个按键选项，由使用者自己点
                 "key_check": "/api/key/check",      # 先验证 key 再评审，省等 40 秒
                 "rubric_version": run_eval.DEFAULT_PROMPT_VERSION,
+                # 字数门槛：页面预检与提示语都从这里取，避免
+                # 「页面说要 80 字、规则页写 40」这种自相矛盾。
+                "thin": rubric.thin(),
                 # 行业下拉的选项由配置生成：页面不写死行业名，加了新行业只需改 yaml。
                 "industries": [
                     {"key": k, "label": lb, "emphasis": em}
