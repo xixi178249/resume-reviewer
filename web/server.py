@@ -78,6 +78,19 @@ def _page_html(name: str) -> bytes:
     return text.replace("__VERSION_LABEL__", _version_label()).encode("utf-8")
 
 
+def _format_known(doc: dict) -> bool:
+    """这份结果到底看没看过排版（visual_level.known 是否为真）。
+
+    前端据此决定徽章用「警告色」还是「中性色」：没看过页面图时，
+    「格式有风险」这四个字本身就不该出现（见 review._format_badge 的说明）。
+    """
+    fr = doc.get("format_review")
+    if not isinstance(fr, dict):
+        return False
+    visual = fr.get("visual_level")
+    return isinstance(visual, dict) and visual.get("known") is True
+
+
 MAX_FILE = 30 * 1024 * 1024          # 单个文件 30MB（业务上限）
 # 请求体上限要按 base64 膨胀算：30MB 文件 → 约 40MB JSON，再留点余量。
 MAX_BODY = 45 * 1024 * 1024
@@ -1105,6 +1118,11 @@ def _api_review_impl(payload: dict, _emit_stage=None) -> dict:
             "interview": bool((doc.get("gate_interview") or {}).get("pass")),
         },
         "format": (doc.get("format_review") or {}).get("verdict"),
+        # 分数卡上的格式徽章必须和报告顶部那句一模一样：报告用 _format_badge()
+        # 判「有没有看过页面图」，分数卡以前直接读原始 verdict，于是出现
+        # 「报告说格式未评、分数卡说格式有风险」的自相矛盾（外部评测点过）。
+        "format_label": review_mod._format_badge(doc.get("format_review") or {}),
+        "format_known": _format_known(doc),
         "delta": delta,
         "comparison_note": comparison_note,
         "prev": prev_public,
@@ -1710,6 +1728,8 @@ def api_report(review_id: str) -> dict:
             "interview": bool((doc.get("gate_interview") or {}).get("pass")),
         },
         "format": (doc.get("format_review") or {}).get("verdict"),
+        "format_label": review_mod._format_badge(doc.get("format_review") or {}),
+        "format_known": _format_known(doc),
         "delta": None,
         "prev": None,
         "errors": [],

@@ -757,7 +757,7 @@
     <div class="toolkit" id="toolkit">
       <div class="tk-head">
         <span class="tk-dot"></span>快捷操作
-        <span class="tk-hint" id="stepHint">识别文本大约 1~3 秒</span>
+        <span class="tk-hint" id="stepHint">识别文本通常几秒</span>
       </div>
       <div class="tk-row">
         <button class="btn" id="extractBtn">下一步</button>
@@ -1087,7 +1087,7 @@ $('#checkKey').onclick = async () => {
     return;
   }
   btn.disabled = true;
-  setKeyStatus('busy', '正在用这个 Key 发一句话给模型…（约 1~3 秒，几乎不花额度）');
+  setKeyStatus('busy', '正在用这个 Key 发一句话给模型…（约几秒，几乎不花额度）');
   try{
     const r = await post('/api/key/check', {
       api_key: key,
@@ -1170,7 +1170,7 @@ function setStep(n){
   $('#facts').classList.toggle('hide', n !== 1);
   $('#toolkit').classList.toggle('hide', n === 3);
   $('#stepHint').textContent = n === 1
-    ? (MODE === 'text' ? thinHint() : '识别文本大约 1~3 秒')
+    ? (MODE === 'text' ? thinHint() : '识别文本通常几秒')
     : (n === 2 ? reviewEta(parseInt(($('#repeat') || {}).value, 10) || 1) : '');
   $('#workTitle').textContent = n === 1 ? '新建评审' : (n === 2 ? '确认岗位' : '报告已生成');
   $('#workSub').textContent = n === 1
@@ -1234,7 +1234,7 @@ document.querySelectorAll('.seg button').forEach(t => t.onclick = () => {
   $('#pane-file').classList.toggle('hide', MODE !== 'file');
   $('#pane-text').classList.toggle('hide', MODE !== 'text');
   $('#fileRow').style.display = (MODE === 'file' && PICKED) ? 'flex' : 'none';
-  $('#stepHint').textContent = MODE === 'text' ? thinHint() : '识别文本大约 1~3 秒';
+  $('#stepHint').textContent = MODE === 'text' ? thinHint() : '识别文本通常几秒';
   if (MODE === 'text') $('#paste').focus();
 });
 
@@ -1514,6 +1514,21 @@ const VERDICT = {strong_pass:'强推', pass:'可投', borderline:'勉强', rejec
 const FORMAT = {clean:'格式没问题', risky:'格式有风险', blocking:'格式会让人看不到内容'};
 const RING_COLOR = {strong_pass:'#2563eb', pass:'#059669', borderline:'#b45309', reject:'#dc2626'};
 
+// 格式徽章的唯一来源是服务端的 format_label（报告顶部用的是同一个函数）。
+// 以前分数卡直接读原始 verdict，于是「报告说未评、卡片说有风险」——
+// 没看过页面图就不许说风险，这条规则只能有一处实现。
+function formatLabel(extra){
+  if (extra.format_label) return extra.format_label;
+  return FORMAT[extra.format] || '格式未检查';
+}
+function formatClass(extra){
+  if (extra.format_known !== true) return '';   // 未评：中性色，不给警告色
+  if (extra.format === 'clean') return 'ok';
+  if (extra.format === 'blocking') return 'bad';
+  if (extra.format === 'risky') return 'warn';
+  return '';
+}
+
 // 分数变化有两种来源：同一份文件重评（extra.delta）和改版前后（extra.compare）。
 // 两种都只在"可比"时才有数字，不可比时服务端已经置空，这里就别再显示。
 function deltaChip(extra){
@@ -1565,7 +1580,7 @@ function scoreRing(extra){
       <div class="pills">
         <span class="gate ${g.hr === true ? 'ok' : (g.hr === false ? 'bad' : '')}">初筛 ${g.hr === true ? '过' : (g.hr === false ? '不过' : '未知')}</span>
         <span class="gate ${g.interview === true ? 'ok' : (g.interview === false ? 'bad' : '')}">面试 ${g.interview === true ? '过' : (g.interview === false ? '会挂' : '未知')}</span>
-        <span class="gate ${extra.format === 'clean' ? 'ok' : (extra.format === 'blocking' ? 'bad' : (extra.format === 'risky' ? 'warn' : ''))}">${esc(FORMAT[extra.format] || '格式未检查')}</span>
+        <span class="gate ${formatClass(extra)}">${esc(formatLabel(extra))}</span>
       </div>
     </div>`;
   return wrap;

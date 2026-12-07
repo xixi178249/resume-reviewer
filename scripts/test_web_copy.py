@@ -379,5 +379,38 @@ class DesensitizeTest(unittest.TestCase):
                          "extract_text 与 ingest 的脱敏口径必须一致，否则同一份简历换个入口打码规则就变了")
 
 
+class FormatBadgeConsistencyTest(unittest.TestCase):
+    """分数卡与报告顶部的格式徽章必须说同一句话。
+
+    v2.7.4 之前分数卡直接读 `format_review.verdict`（原始 risky），报告顶部却用
+    `review._format_badge()`（知道「没看过页面图」这一档），于是同一屏出现
+    「报告：格式未评」+「分数卡：格式有风险」。外部评测把这类自相矛盾列为 P0。
+    """
+
+    def test_page_prefers_server_label(self):
+        self.assertIn("format_label", INDEX, "页面必须优先用服务端给的 format_label")
+        self.assertIn("format_known", INDEX, "页面要用 format_known 决定警告色还是中性色")
+
+    def test_page_no_longer_maps_verdict_directly(self):
+        # 只允许在 formatLabel() 的兜底分支里出现旧的映射
+        self.assertEqual(INDEX.count("FORMAT[extra.format]"), 1,
+                         "原始 verdict 的映射只许留一处兜底，别又在别处读 extra.format 拼文案")
+
+    def test_server_ships_label_and_known(self):
+        self.assertGreaterEqual(SERVER_SRC.count('"format_label"'), 2,
+                                "两个响应构造点（本次评审 / 历史报告）都要带 format_label")
+        self.assertGreaterEqual(SERVER_SRC.count('"format_known"'), 2)
+        self.assertIn("review_mod._format_badge", SERVER_SRC,
+                      "徽章文案要复用报告层那一个函数，不许前端另写一套规则")
+
+    def test_local_result_is_unrated(self):
+        """规则引擎不带页面图时，服务端给的 label 必须是「未评」而不是「有风险」。"""
+        import review as review_mod
+        doc = {"format_review": {"verdict": "risky",
+                                 "visual_level": {"known": False, "checks": []}}}
+        self.assertEqual(review_mod._format_badge(doc["format_review"]), "格式未评（需要页面图）")
+        self.assertFalse(server._format_known(doc))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
