@@ -528,7 +528,11 @@ def check(review: dict, resume_text: str) -> dict:
         if new:
             stats["invented_numbers"].append({"index": i, "numbers": sorted(new)})
             errors.append(f"改写 [{i}] 出现了简历里没有的数字 {sorted(new)}（编造数据，必须改为占位符）")
-        if canon(rw.get("rewritten", "")) == canon(rw.get("original", "")):
+        raw_new = (rw.get("rewritten") or "").strip()
+        raw_old = (rw.get("original") or "").strip()
+        # 只比「一个字都没动」：canon 会抹掉标点，一条「把长句断成两句」的改写
+        # 在 canon 下与原句相同，会被误报成「没有实际改写」（规则引擎真的这么出过）。
+        if raw_new and raw_new == raw_old:
             warnings.append(f"rewrite[{i}] 与原句相同，没有实际改写")
     if stats["rewrites"] < REWRITES_MIN:
         errors.append(f"rewrites 至少 {REWRITES_MIN} 条，实际 {stats['rewrites']}")

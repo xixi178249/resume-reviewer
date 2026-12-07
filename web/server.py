@@ -955,7 +955,15 @@ def _api_review_impl(payload: dict, _emit_stage=None) -> dict:
             traceback.print_exc()
             return {"ok": False, "error": f"评审失败：{exc}", "engine": engine}
 
-    if not quality["eligible"]:
+    # 规则引擎「一条问题都没找到」不等于「输出坏了」：那是「这条简历在规则引擎眼里没硬伤」。
+    # 门禁按模型契约要求 issues ≥ 1，对规则引擎不适用——否则一份数字写得齐的好简历
+    # 会拿到「这次结果未通过事实与结构校验」，等于告诉用户系统坏了。照常出报告，并说明原因。
+    # 只放过「issues 不够」这一类拦截；别的拦截（分数不自洽、编造事实）规则引擎之类照旧拦。
+    _ISSUE_ONLY = {"ISSUES_INSUFFICIENT", "SCHEMA_INVALID", "MODEL_OUTPUT_INVALID"}
+    NO_ISSUE_BUT_OK = (engine == "local-rules"
+                       and bool(quality.get("blockers"))
+                       and all(p.get("code") in _ISSUE_ONLY for p in quality["blockers"]))
+    if not quality["eligible"] and not NO_ISSUE_BUT_OK:
         return {
             "ok": False,
             "code": quality_gate.QualityGateError.code,
@@ -968,6 +976,11 @@ def _api_review_impl(payload: dict, _emit_stage=None) -> dict:
             "engine": engine,
         }
 
+    if NO_ISSUE_BUT_OK:
+        quality = dict(quality, eligible=True, doc=doc,
+                       warnings=[{"code": "RULES_NO_ISSUE",
+                                  "message": "规则引擎没找到可回指的问题（不是漏检：每条要点都有数字、结构也齐）。"
+                                             "想要「有没有说服力」的判断，换大模型评审。"}] + list(quality.get("warnings") or []))
     doc = quality["doc"]
     # 行业落在报告里，不只是「影响这次打分」：后面看报告、比版本、撤回重评
     # 都要知道当时用的是哪套权重，否则 78 分到底是按通用还是按设计算的说不清。

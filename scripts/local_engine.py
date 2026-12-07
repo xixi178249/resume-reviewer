@@ -447,14 +447,20 @@ def _issues(text: str, ctx: dict) -> list[dict]:
 
     if len(_missing_roots(text)) >= 2:
         missing = _missing_roots(text)
+        # fix 里必须带一段引用的原文：门禁要求「建议能落到引用到的那一行上」，
+        # 只说「新增一个章节」会被判成不可执行（ISSUE_FIX_NOT_ACTIONABLE）撤下，
+        # 于是整份简历一条问题都不剩 → 用户看到「未通过事实与结构校验」。线上真撞过。
+        anchor_line = _longest_line(_lines(text))
+        anchor_snippet = _clip(_body(anchor_line), 12)
         issues.append({
             "id": f"I{len(issues) + 1}",
             "dimension": "structure",
             "severity": "medium",
             "issue": "简历缺少 " + "、".join(missing) + " 类章节",
-            "evidence": _longest_line(_lines(text)),
+            "evidence": anchor_line,
             "why": "HR 会按固定顺序找经历，找不到就直接跳到下一份",
-            "fix": "在现有章节里补上对应证据，或新增「" + missing[0] + "」小节",
+            "fix": f"把「{anchor_snippet}」这条现有的做事记录挪进「{missing[0]}」小节"
+                   f"（背景一句、你做的两句、结果一句），或另起「{missing[0]}」小节补同类证据",
             "assertion": "fact",
         })
 

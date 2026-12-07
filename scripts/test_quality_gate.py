@@ -449,6 +449,32 @@ class RepairNoteTest(unittest.TestCase):
         self.assertNotIn("问题9", note)
 
 
+class RewriteIdentityLintTest(unittest.TestCase):
+    """「一个字都没动」才叫没改写；只改断句的改写不许被误报。"""
+
+    RESUME = "• 负责会员体系日常运营，搭建召回机制，季度活跃用户从 3.1 万提升到 4.8 万（+55%）"
+    ORIGINAL = "负责会员体系日常运营，搭建召回机制，季度活跃用户从 3.1 万提升到 4.8 万（+55%）"
+
+    def _run(self, rewritten):
+        """用规则引擎产出一份结构合法的审查结果，只替换改写那一条。"""
+        import check_output
+        import local_engine
+        doc = local_engine.build(self.RESUME, "", "")
+        doc["rewrites"] = [{"section": "经历", "original": self.ORIGINAL,
+                            "rewritten": rewritten, "rationale": "把结果单独成句",
+                            "fact_delta": "wording", "needs_user_confirm": False}]
+        out = check_output.check(doc, self.RESUME)
+        return [w for w in out.get("warnings", []) if "没有实际改写" in str(w)]
+
+    def test_split_only_rewrite_is_not_flagged(self):
+        warns = self._run("负责会员体系日常运营，搭建召回机制。季度活跃用户从 3.1 万提升到 4.8 万（+55%）。")
+        self.assertEqual(warns, [], f"断句改写被误报成没改：{warns}")
+
+    def test_identical_rewrite_is_flagged(self):
+        warns = self._run(self.ORIGINAL)
+        self.assertTrue(warns, "一个字没动的改写必须提示")
+
+
 class NumberAuditMessageTest(unittest.TestCase):
     def test_missing_numbers_are_named_in_the_error(self) -> None:
         # 只有 2 个百分比 → 要求全覆盖；模型只审了 1 个，报错里要写清漏了哪个，

@@ -361,5 +361,60 @@ class NoSignalServerTest(unittest.TestCase):
         self.assertEqual([p.name for p in server.REPORTS.iterdir()], [])
 
 
+class NoIssueButOkTest(unittest.TestCase):
+    """规则引擎一条问题都没找到时，不许拿「未通过事实与结构校验」打发用户。
+
+    门禁的 `issues ≥ 1` 是**模型契约**（怕模型偷懒不给问题）。规则引擎不给 issues
+    是因为它真没找到可回指的问题——一份每条要点都带数字、结构也齐的简历就是这样。
+    v2.7.6 线上就撞上了：好简历拿到「这次结果未通过事实与结构校验，请重试一次」。
+    """
+
+    CLEAN = (
+        "求职意向：产品运营实习生\n"
+        "教育背景\n2022.09-2026.06 某某大学 市场营销 本科\n"
+        "实习经历\n2025.07-2025.10 某某科技有限公司 产品运营实习生\n"
+        "- 负责会员体系日常运营，搭建用户分层与召回机制，季度活跃用户从 3.1 万提升到 4.8 万（+55%）\n"
+        "- 设计 A/B 实验 12 组，付费转化率从 2.1% 提升到 3.4%，年化增收 86 万元\n"
+        "- 输出周报 40 份，推动 6 个需求上线，其中 3 个进入季度重点\n"
+        "专业技能\n- SQL/Python 数据分析、Tableau、A/B 实验设计、用户增长\n"
+        "校园经历\n2023.09-2024.06 学生会 外联部部长，拉取赞助 12 万元\n"
+    )
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self._old = (server.REPORTS, server.HISTORY, server.MOCK)
+        server.REPORTS = Path(self.tmp.name)
+        server.HISTORY = server.REPORTS / ".history.json"
+        server.MOCK = False
+        self.sid = "sess-" + uuid.uuid4().hex
+        server.SESSIONS[self.sid] = {
+            "name": "干净简历.txt", "text": self.CLEAN, "images": [],
+            "images_allowed": False, "notes": [], "content_sha256": "",
+        }
+
+    def tearDown(self):
+        server.REPORTS, server.HISTORY, server.MOCK = self._old
+        server.SESSIONS.pop(self.sid, None)
+        self.tmp.cleanup()
+
+    def test_clean_resume_gets_a_report_not_a_refusal(self):
+        r = server._api_review_impl({"session_id": self.sid, "job": "产品运营实习生",
+                                     "industry": "tech", "mode": "local"})
+        self.assertTrue(r.get("ok"), r.get("error"))
+        self.assertIsInstance(r["score"], int)
+        self.assertTrue(r["report"].strip(), "报告不能是空的")
+        self.assertNotIn("结构校验", r.get("error") or "")
+
+    def test_missing_sections_issue_stays_actionable(self):
+        """「缺章节」那条问题必须带得回原文的建议，否则会被门禁撤下，最后一条不剩。"""
+        import local_engine
+        import quality_gate
+        doc = local_engine.build(self.CLEAN, "产品运营实习生", "", industry="tech")
+        gate = quality_gate.evaluate(doc, self.CLEAN)
+        self.assertTrue(gate["eligible"], gate.get("blockers"))
+        self.assertGreaterEqual(len(gate["doc"].get("issues") or []), 1,
+                                "干净简历也该留下「缺项目/获奖章节」这条可执行的问题")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
