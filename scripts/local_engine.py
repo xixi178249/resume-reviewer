@@ -56,8 +56,6 @@ COMPETE_SIGNALS = {
 # 只用于"建议删除"，绝不用于评价人（check_output 规则 7）
 PRIVACY_WORDS = ("年龄", "性别", "婚育", "婚姻", "政治面貌", "民族", "籍贯", "身份证", "身高", "体重")
 
-PLACEHOLDER = "[待补充：处理量、耗时或效果幅度]"
-
 # 这些行是"身份信息/技能清单/转录说明"，不是经历，不该参与"量化率"统计
 _SKIP_BULLET = re.compile(
     r"大学|学院|本科|硕士|博士|高中|GPA|专业排名|专业：|求职意向|手机|邮箱|电话|技能|证书"
@@ -395,8 +393,8 @@ def _issues(text: str, ctx: dict) -> list[dict]:
             "evidence": line,
             "why": "面试官看的是你独立做了什么、带来了什么结果；"
                    "「参与/协助」这类动词把自己写成了旁观者，也天然接不上结果",
-            "fix": f"把「{verb}」换成你实际承担的动作，句末补结果："
-                   f"「{verb}…」→「负责…，[待补充：覆盖模块数或耗时变化]」",
+            "fix": f"把「{_clip(line, 18)}」里开头的「{verb}」提到句首，换成你实际承担的动作，"
+                   "句末再接上能核对的结果（覆盖了几个模块、耗时变了多少都算）",
             "assertion": "fact",
         })
 
@@ -442,8 +440,8 @@ def _issues(text: str, ctx: dict) -> list[dict]:
             "issue": "这个百分比没有交代分子分母，面试官一定会问",
             "evidence": line,
             "why": "只写结论不写口径，对方只能反复追问；说不清来源的数字反而扣分",
-            "fix": "在数字后面补一句口径：把「就算出来的比例」写成"
-                   "「[待补充：样本量/时间范围] 中，* 除以 * 得到」",
+            "fix": "在数字后面补一句口径：把「就算出来的比例」改成"
+                   "「统计范围 + 分子 / 分母」，比如「X 个样本里 Y 个超期」",
             "assertion": "fact",
         })
 
@@ -473,7 +471,7 @@ def _issues(text: str, ctx: dict) -> list[dict]:
                 "why": "实习岗筛的就是「有没有在真实项目里交付过」；"
                        "只有课程项目时，别人默认你还需要带教",
                 "fix": f"把「{_clip(anchor, 14)}」这类课程/竞赛项目改写成有交付、有协作、有上线痕迹的表述，"
-                       "并补[待补充：项目持续周期与验收方式]",
+                       "并补上项目持续了多久、做到哪一步算完成",
                 "assertion": "fact",
             })
 
@@ -489,7 +487,7 @@ def _issues(text: str, ctx: dict) -> list[dict]:
                 "issue": "没有可点开的代码仓库或作品链接",
                 "evidence": anchor,
                 "why": "面试官想先看一眼你写的东西再决定聊不聊；没有链接就只能靠简历措辞说服他",
-                "fix": "在页首补一行仓库地址，把[待补充：项目名]里能公开的部分整理成 README",
+                "fix": f"在页首补一行仓库地址，把「{_clip(anchor, 14)}」所在项目里能公开的部分整理成 README",
                 "assertion": "fact",
             })
 
@@ -503,7 +501,7 @@ def _issues(text: str, ctx: dict) -> list[dict]:
                 "issue": "文本层没查到硬问题，但经历里的成果还可以写得更具体",
                 "evidence": anchor,
                 "why": "规则引擎只能查出机械问题；写得够不够好需要语义判断，那部分要模型来看",
-                "fix": f"给「{_clip(anchor, 14)}」这类条目逐条补上[待补充：可核对的数字]",
+                "fix": f"给「{_clip(anchor, 14)}」这类条目逐条补上能核对的数字：覆盖了多少、花了多久、结果动了多少",
                 "assertion": "fact",
             })
 
@@ -519,45 +517,282 @@ def _issues(text: str, ctx: dict) -> list[dict]:
     return fixed[:6]
 
 
+# ---------------------------------------------------------------- 改写建议
+# 旧版给的是「原句，[待补充：处理量、耗时或效果幅度]」——半截句子加方括号占位：
+# 既不能直接粘回简历，也没告诉本人缺的到底是规模、口径还是结果。
+# 新版把两件事拆开：
+#   · rewritten 只用简历里**已经写着的字**重排（语序 / 断句 / 标题行里已有的项目名），
+#     必须是能直接粘的完整句子：不新增数字、不换动词、不留占位符；
+#   · 缺的事实全部转成 questions，交给本人回答。引擎绝不替用户编事实。
+# 三条硬约束（对应 check_output / quality_gate 的守卫）：
+#   ① rewritten 里的数字必须都出自原文，否则整条被撤下；
+#   ② rewritten 不能比原句用更强的动词，否则被判成 ownership_upgrade（那是改事实，不是措辞）；
+#   ③ 凡是真动了字、或把句子归到某个名下的，都要本人确认过才能进「可直接复制」区。
+_CLAUSE_SPLIT = re.compile(r"[，,；;]")
+# 口语化的「了」：只删紧跟在动词后面的那个，避免误伤「了解」这类字本身
+# 「了/过」都是口语时态词，删掉不改变事实；只认紧跟在动词后面的那个，避免动到「了解」这类词本身
+_CLAUSE_HAS_LE = re.compile(r"(参与|完成|使用|实现|编写|修复|设计|搭建|优化|推动|负责|接手|做|用|写|跑|搭)(?:了|过)")
+# 句首弱动词后面若还有这些动词开头的分句，说明"具体动作"本来就写在句子里
+_LEAD_STRONG = tuple(co.VERB_MID) + tuple(co.VERB_STRONG)
+# 「把 X 从 A 降到 B」里的「把」是口语虚词；只有后面确实跟着数字变化时才敢删，
+# 否则「把缓存做在前面」这类句子删了「把」就不成句，宁可不动。
+_TIGHTEN_HEAD = re.compile(r"^(?:把|将)(?=.{2,}?)(.*)$")
+_RESULT_CHANGE = re.compile(
+    r"从.{1,24}?到|\d[^，,；;]{0,8}?(?:降到|降至|提升到|提升至|降低到|降低|缩短到|压缩到|增加到)")
+# 只有标题里带这些词才适合当范围标签；公司/实习标题不搬（「某科技公司：负责…」不像简历句子）
+_PROJECT_WORD = re.compile(r"项目|平台|系统|小程序|网站|课程设计|课题|作品|工具库|引擎|机器人|客户端")
+# 标题行形如「2024.06-2024.12 焕彩印切 主要成员」：先剥开头日期，再剥结尾日期和角色后缀
+_TITLE_LEAD_DATE = re.compile(
+    r"^\s*\d{4}\s*[.\-/年]\s*[^\s~至]*\s*(?:[-~至]\s*\d{4}\s*[.\-/年]\s*[^\s~至]*)?\s*")
+_TITLE_TAIL_DATE = re.compile(r"\s*\d{4}\s*[.\-/年].*$")
+_TITLE_ROLE_TAIL = re.compile(
+    r"\s*(?:项目成员|团队成员|核心成员|主要成员|成员|负责人|队长|组长|组员|队员"
+    r"|独立开发|独立设计开发|个人项目)\s*$")
+_URL = re.compile(r"https?://\S+")
+_YEAR = re.compile(r"\d{4}\s*[.\-/年]")
+# 「项目概述：」「主要职责：」是结构性小标题，留在句子里只会把句子顶住
+# 条目行只认真正的项目符号；标题行也可能带「课程项目：」这种冒号标签，
+# 用 strip_bullet 前后不等来判断条目会误伤标题（标题被跳过 → 找不到项目名）。
+_BULLET_START = re.compile(r"^[•·\-\*●◦▪]")
+_SCAFFOLD_HEAD = re.compile(
+    r"^(?:项目概述|概述|项目背景|背景|项目简介|项目描述|简介|主要职责|工作职责|项目职责"
+    r"|职责|工作内容|主要工作|个人贡献|项目流程)\s*[:：]")
+# 技术栈/技能这类行本身不是成就，改写成句子没有意义，整行跳过
+_SKIP_LINE_HEAD = re.compile(r"^(?:技术栈|技术选型|开发环境|环境|技能|工具链)\s*[:：]")
+
+
+def _split_clauses(body: str) -> list[str]:
+    """按逗号/分号切分句（不切顿号：技能清单里的「Java、Go」得算一块）。"""
+    return [c.strip() for c in _CLAUSE_SPLIT.split(body) if c.strip()]
+
+
+def _head_of(line: str) -> tuple[str, str, bool]:
+    """返回 (保留的前缀, 正文, 是否剥掉了结构性小标题)。
+
+    为什么要单独处理前缀：strip_bullet 会把【竞品分析与需求定义】这类分组标签一起剥掉，
+    改写时只输出正文，用户自己的标签就凭空没了——那是丢信息，不是改写。
+    但「项目概述：」「主要职责：」只是结构占位，留在句子里反而把句子顶住，见 _SCAFFOLD_HEAD。
+    """
+    full = re.sub(r"^[•·\-\*\s　]+", "", line or "").strip()
+    core = _body(line)
+    head = ""
+    if core and len(full) > len(core) and full.endswith(core):
+        head = full[: len(full) - len(core)]
+    if head and _SCAFFOLD_HEAD.match(head):
+        return "", core, True          # 剥掉的是脚手架，句子本身算真改了字
+    return head, core, False
+
+
+def _project_label(lines: list[str], line: str) -> str:
+    """这条上方最近的项目标题（去掉日期、角色和链接），没有就返回空串。
+
+    为什么需要：单看「使用 Spring Boot 搭建了服务端」没有主语，粘出去读者对不上是哪个项目；
+    项目名本来就写在简历的标题行里，把它挪成范围只是把已有信息说出来，不算编造。
+    """
+    try:
+        i = lines.index(line)
+    except ValueError:
+        return ""
+    for prev in reversed(lines[:i]):
+        if _BULLET_START.match(prev.strip()):   # 还在上一条经历的条目区，继续往上找标题
+            continue
+        if _is_contact(prev):
+            return ""
+        if len(co.canon(prev)) <= 6 and any(r in prev for r in ROOTS):
+            return ""                       # 「项目经历」「教育背景」是章节名，不是项目名
+        if not _PROJECT_WORD.search(prev):
+            return ""
+        label = _URL.sub(" ", prev)
+        label = _TITLE_TAIL_DATE.sub("", _TITLE_LEAD_DATE.sub("", label))
+        label = _TITLE_ROLE_TAIL.sub("", label)
+        segs = [s.strip(" 　:：,，") for s in re.split(r"[|｜]", label)]
+        segs = [s for s in segs if s]
+        label = (max(segs, key=len) if segs else "").split("：")[-1].strip(" 　:：,，")
+        return label if 2 <= len(label) <= 40 else ""
+    return ""
+
+
+def _tighten(clause: str) -> str:
+    """删掉句首的「把/将」，但只在后半句是「从 A 到 B」这种数字变化时才删。"""
+    m = _TIGHTEN_HEAD.match(clause or "")
+    if not m:
+        return clause
+    rest = m.group(1)
+    return rest.strip() if _RESULT_CHANGE.search(rest) else clause
+
+
+def _polish(text: str) -> str:
+    """顺手去掉口语时态词（做了→做），只动虚词，不动动词本身。"""
+    return _CLAUSE_HAS_LE.sub(r"\1", text)
+
+
+def _rewrite_options(head: str, body: str, label: str,
+                     force_real: bool = False) -> list[tuple[int, bool, str, str, bool]]:
+    """同一句话的几种诚实改法：(优先级, 是否真改了字, 句子, 为什么, 要不要本人确认)。
+
+    「是否真改了字」看 canon 变不变：check_output 把只动标点的改写记成「与原句相同」
+    的 warning（会占掉报告顶部问题位），所以真改了字的一定排前面。
+    每一条都只动语序/虚词，不换动词、不加数字 —— 这两种动的是事实，不是措辞。
+    """
+    cl = _split_clauses(body)
+    tight = [_tighten(c) for c in cl]        # 去掉「把/将」这类口语虚词后的分句
+    tightened = tight != cl
+    # 句子内部已经有「小标题：」时改用竖线分隔，否则会出现「项目：小标题：正文」两层冒号
+    inner_label = bool(head) or bool(re.match(r"^[^：:，,]{1,20}[：:]", body))
+    glue = "｜" if inner_label else "："
+    opts: list[tuple[int, bool, str, str, bool]] = []
+
+    # 1. 句首弱动词：把同一句里已经写着的具体动作挪到最前面。
+    #    动词一个字都不改（「参与」仍留在句子里），事实强度没变，不用本人再确认。
+    if len(tight) >= 2 and tight[0][:2] in co.VERB_WEAK:
+        for j in range(1, len(tight)):
+            c = tight[j]
+            if c[:2] in _LEAD_STRONG and not co.RESULT_SIGNAL.search(c):
+                rest = tight[:j] + tight[j + 1:]
+                opts.append((0, True, head + "，".join([c] + rest) + "。",
+                             f"句首的「{tight[0][:2]}」把自己写成了旁观者，而具体动作「{c}」"
+                             "本就写在同一句里；提到最前面即可 —— 动词照抄，没有升级任何事实",
+                             False))
+                break
+
+    # 2. 去掉「把」并把结果分句独立出来：「把 X 从 A 降到 B」→「X 从 A 降到 B。」
+    #    简历里「把」是口语虚词，删掉不改变任何事实，句子反而更像书面陈述。
+    if tightened:
+        if co.RESULT_SIGNAL.search(body) and len(tight) >= 2:
+            res_i = next((i for i, c in enumerate(tight)
+                          if i > 0 and co.RESULT_SIGNAL.search(c)), 0)
+            opts.append((1, True,
+                         head + "，".join(tight[:res_i]) + "。" + "，".join(tight[res_i:]) + "。",
+                         "「把 X 从 A 降到 B」是聊天口气；去掉「把」，结果单独成句，"
+                         "事实一个字没改，扫读时一眼落在数字上", False))
+        opts.append((2, True, head + "，".join(tight) + "。",
+                     "去掉口语化的「把/将」，句子更紧凑；动作、数字都照抄原文", False))
+
+    # 3. 补范围：把标题行里的项目名搬进来（归到哪个项目是推断，让本人点一次头）
+    if label and label != body:
+        opts.append((3, True, f"{label}{glue}{head}{_polish(body)}。",
+                     f"这句话单看不知道属于哪个项目；把简历上已经写着的标题「{label}」"
+                     "挪成范围，正文一个字没动", True))
+
+    # 4. 去掉口语化的「了」：简历里「完成需求梳理」比「完成了需求梳理」更紧
+    if _CLAUSE_HAS_LE.search(body):
+        opts.append((4, True, head + _CLAUSE_HAS_LE.sub(r"\1", body) + "。",
+                     "「完成了/参与了」是聊天口气；简历写动作时不带「了」，句子更紧、也更好扫读",
+                     False))
+
+    # 5. 结果单独成句：初筛是扫读，结果和动作挤在一行会被跳过去（只动标点，排在后面）
+    res = next((i for i, c in enumerate(cl) if i > 0 and co.RESULT_SIGNAL.search(c)), None)
+    if res is not None:
+        opts.append((5, force_real,
+                     head + "，".join(cl[:res]) + "。" + "，".join(cl[res:]) + "。",
+                     "把结果分句单独成句，扫读第一眼就落在结果上；字一个没改，只改了断句",
+                     False))
+
+    # 6. 长句断成两句：一句话里塞了两件事，谁也压不住谁（只动标点，排在后面）
+    if res is None and len(cl) >= 2:
+        opts.append((6, force_real, head + cl[0] + "。" + "，".join(cl[1:]) + "。",
+                     "一句话里塞了两件事，断成两句，各说一件事；字一个没改", False))
+
+    # 7. 兜底：原文本来就是完整句，只能补句号 —— 缺的事实全交给下面的追问
+    if not opts:
+        opts.append((7, force_real, head + body + "。",
+                     "原句已经是完整句，只补了句号；缺的事实都在下面的追问里", False))
+    return opts
+
+
+def _questions(line: str, body: str, section: str) -> list[str]:
+    """这条改写缺哪些事实，就按简历场景问哪些（每条以「？」收尾，最多 3 条）。
+
+    为什么单独成字段、不揉进句子：句子要能直接粘回简历，问题要能拿去问本人。
+    混在一句里，句子就不再是能交出去的句子；分开以后报告可以直接列成问答清单。
+    """
+    qs: list[str] = []
+
+    def add(q: str) -> None:
+        if q.endswith("？") and q not in qs:
+            qs.append(q)
+
+    if section == "求职意向":
+        add("可到岗时间和每周能到岗几天，能写进这一行吗？")
+    if section == "技能":
+        add("这些技能里，哪一个你能当场写出代码或讲清底层原理？")
+    if not co.RESULT_SIGNAL.search(body):
+        add("这件事最后的结果是什么，有验收、上线或使用数据能对上吗？")
+    nums = sorted(co.numbers_in(body))
+    if not nums:
+        add("这句里没有能核对的数字，规模、耗时、效果幅度，你能补上哪一个？")
+    for n in nums[:1]:
+        if n.endswith("%") and not _has_denominator(body, n):
+            add(f"「{n}」是按什么口径算的，分子和分母各是多少？")
+    if _body(line)[:2] in co.VERB_WEAK:
+        add("这件事里哪部分是你独立完成的，哪部分是你配合别人做的？")
+    if not re.search(r"个月|天|周|年|学期|持续", body):
+        add("这段经历持续了多久，大概占你多少时间？")
+    add("如果面试官追问这一条，你能说清自己具体做了哪一步吗？")
+    return qs[:3]
+
+
 def _rewrites(text: str, ctx: dict) -> list[dict]:
-    """只做"补事实"的脚手架，不造句子、不造数字（数字只在占位符里由本人填）。"""
-    out: list[dict] = []
+    """给出能直接粘回简历的完整句子，并把缺的事实拆成 questions 让本人回答。"""
+    lines = _lines(text)
+    picked: list[tuple[int, dict]] = []      # 真改了字的（canon 会变）
+    fallback: list[tuple[int, dict]] = []    # 只动标点的，只在凑不够两条时顶上
     seen: set[str] = set()
 
-    def add(line: str, section: str, why: str) -> None:
+    def consider(line: str, section: str) -> None:
         key = co.canon(line)
         if not key or key in seen or len(key) < co.MIN_QUOTE or _is_contact(line):
             return
-        seen.add(key)
-        body = _body(line).rstrip("。；;，,、 ").strip()
+        if _YEAR.search(line) and not _CLAUSE_SPLIT.search(line):
+            return                           # 标题行/带年份的抬头行不需要改写成句子
+        head, body, dropped = _head_of(line)
+        if head and _SKIP_LINE_HEAD.match(head):
+            return                           # 技术栈/技能清单行不是成就，不硬凑成句子
+        body = body.rstrip("。；;，,、 ").strip()
         if not body:
             return
-        out.append({
+        seen.add(key)
+        opts = _rewrite_options(head, body, _project_label(lines, line), dropped)
+        rank, real, sentence, why, confirm = next((o for o in opts if o[1]), opts[0])
+        item = {
             "section": section,
             "original": line,
-            "rewritten": body + "，" + PLACEHOLDER,
+            "rewritten": sentence,
             "rationale": why,
             "fact_delta": "wording",
-            "needs_user_confirm": True,
-        })
+            "needs_user_confirm": confirm,
+            "questions": _questions(line, body, section),
+        }
+        (picked if real else fallback).append((rank, item))
 
-    # 优先级：没结果信号的条目 → 最长的条目 → 其它够长的行（意向/技能/教育）
-    for line in [b for b in ctx["bullets"] if not co.RESULT_SIGNAL.search(b)]:
-        add(line, "经历", "原句只写了做什么，没有可核对的结果；补上结果类型，面试官才有追问的入口")
-    for line in sorted(ctx["bullets"], key=lambda b: -len(co.canon(b))):
-        add(line, "经历", "这条已经写了结果，但还可以补上规模或时间范围，让人判断这个结果有多难得")
-    for line in _lines(text):
-        if len(co.canon(line)) < co.MIN_QUOTE:
-            continue
-        if re.search(r"意向|目标|求职", line):
-            add(line, "求职意向", "意向只写了岗位名，补上可到岗时间与期望方向，HR 少问一轮")
-        elif re.search(r"技能|工具|语言|框架", line):
-            add(line, "技能", "技能写成清单没有证据，补一句用它做过什么，才可信")
-        else:
-            add(line, "基本信息", "这一行还可以补上可核对的规模或时间范围")
+    # 优先看最该改的三类：句首弱动词 → 写了结果的 → 其余条目（长的先断句）
+    order = ([b for b in ctx["bullets"] if _body(b)[:2] in co.VERB_WEAK]
+             + [b for b in ctx["bullets"] if co.RESULT_SIGNAL.search(b)]
+             + sorted(ctx["bullets"], key=lambda b: -len(co.canon(b))))
+    for line in order:
+        consider(line, "经历")
+    if len(picked) + len(fallback) < 2:      # 条目太少时退到意向/技能/基本信息行
+        for line in lines:
+            if len(co.canon(line)) < co.MIN_QUOTE:
+                continue
+            if re.search(r"意向|目标|求职", line):
+                consider(line, "求职意向")
+            elif re.search(r"技能|工具|语言|框架", line):
+                consider(line, "技能")
+            else:
+                consider(line, "基本信息")
+            if len(picked) + len(fallback) >= 2:
+                break
+
+    # 位次小的排前面；同位次保持简历顺序，保证同一份简历每次结果一致
+    picked.sort(key=lambda r: r[0])
+    fallback.sort(key=lambda r: r[0])
+    out = [it for _, it in picked[:2]]
+    for _, it in fallback:
         if len(out) >= 2:
             break
-    return out[:2]
+        out.append(it)
+    return out
 
 
 def _number_audit(text: str) -> list[dict]:
@@ -571,7 +806,7 @@ def _number_audit(text: str) -> list[dict]:
             "denominator": "原文给出了一部分口径" if clear else "原文没写清分子分母",
             "measured_or_estimated": "unknown",
             "questions": [f"这个 {num} 的分子分母分别是什么？", "是用什么方式统计出来的？"],
-            "fix": "补一句「[待补充：样本范围] 内的比例」",
+            "fix": f"在 {num} 后面补一句口径，写成「{num} 是在什么范围里算出来的」",
         })
     return audit
 
@@ -696,7 +931,7 @@ def _next_actions(dims: dict, format_review: dict, industry: str = "") -> list[d
 
 
 def _before_submit(issues: list[dict]) -> list[str]:
-    out = ["核实改写里的「待补充」都已填成真实数字，不要留占位符"]
+    out = ["逐条回答每条改写下面的追问，确认句子里的数字与结果都是你本人做过的"]
     if any(it["dimension"] == "evidence_quality" for it in issues):
         out.append("确认每个数字都能说出分子分母和统计时间")
     out.append("确认联系方式与投递渠道一致，邮箱别写成学校临时邮箱")

@@ -30,8 +30,14 @@
   button{font:inherit}
 
   /* ---------- 三栏骨架 ---------- */
-  .app{display:grid;grid-template-columns:232px minmax(0,1fr) 442px;height:100vh;overflow:hidden}
-  .side{background:var(--navy);color:#cbd5e1;display:flex;flex-direction:column;padding:18px 14px;gap:14px}
+  /* 100dvh 兜底 100vh：移动端地址栏伸缩时 100vh 会比可视区高，底部被裁掉 */
+  .app{display:grid;grid-template-columns:232px minmax(0,1fr) 442px;height:100vh;height:100dvh;overflow:hidden}
+  /* 侧栏高度交给 .app 的第二行（minmax(0,1fr)）分配，自己不再声明 100dvh：
+     顶栏 auto 行在上一行，侧栏再撑满 100dvh 就会多出「顶栏高度」那一截，
+     1455×901 下正好把页脚最后一行挤出视口（外部评测截图里就是裁掉的）。
+     nav/历史之后的空间靠 .hist 的 flex:1 + min-height:0 让出来。 */
+  .side{background:var(--navy);color:#cbd5e1;display:flex;flex-direction:column;padding:18px 14px;gap:14px;
+        min-height:0;overflow:hidden}
   .brand{display:flex;align-items:center;gap:9px;color:#fff;font-size:14.5px;font-weight:600;padding:2px 6px}
   .brand .logo{width:26px;height:26px;border-radius:8px;flex:none;display:grid;place-items:center;
     background:linear-gradient(135deg,#4f7cff,#8b5cf6)}
@@ -73,8 +79,16 @@
     background:transparent;color:#cbd5e1;font-size:18px;cursor:pointer}
   .hist-close:hover{background:rgba(255,255,255,.06)}
   .hist-sheet .hist{margin:0;min-height:0;display:flex;flex:1;flex-direction:column;gap:4px;overflow:auto}
-  .side-foot{font-size:11.5px;color:#6f80a0;border-top:1px solid rgba(255,255,255,.07);padding:12px 6px 2px;line-height:1.7}
+  .side-foot{flex:0 0 auto;font-size:11.5px;color:#6f80a0;border-top:1px solid rgba(255,255,255,.07);
+    padding:12px 6px 2px;line-height:1.7;display:flex;flex-direction:column;gap:3px}
   .side-foot b{color:#a9b8d0;font-weight:500}
+  .side-nav{display:flex;flex-direction:column;gap:4px;flex:0 0 auto}
+  .side-foot .fr{display:flex;flex-wrap:wrap;gap:0 6px}
+  .side-foot .fr>span{flex:1 1 140px;min-width:0}
+  .side-foot a{color:#b8c6dc;text-decoration:none;border-bottom:1px dotted rgba(255,255,255,.28)}
+  .side-foot a:hover{color:#fff;border-bottom-color:#fff}
+  .foot-ver{color:#93a4bf;font-variant-numeric:tabular-nums}
+  .foot-cold{color:#5f7291}
 
   /* ---------- 中间工作区 ---------- */
   .work{overflow:auto;padding:26px 30px 24px;position:relative;display:flex;flex-direction:column}
@@ -272,7 +286,7 @@
 
   /* ---------- 右栏预览 ---------- */
   .preview-col{background:#eef1f6;border-right:1px solid var(--line);display:flex;flex-direction:column;
-    overflow:hidden;position:relative}
+    overflow:hidden;position:relative;min-height:0}
   .pv-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 10px}
   .pv-tabs{display:inline-flex;background:#e3e8f0;padding:3px;border-radius:9px;gap:3px}
   .pv-tabs button{border:0;background:transparent;padding:6px 12px;min-height:40px;border-radius:7px;font-size:12.5px;
@@ -401,7 +415,7 @@
     .tb-modes .mode-pick{width:100%}
     .topbar .mode-card{flex:1}
     .tb-adv{grid-template-columns:1fr}
-    .side{order:0}
+    .side{order:0;height:auto;overflow:visible}
     .work{order:1}
     .preview-col{order:2;border-right:0}
     .side{flex-direction:row;align-items:center;flex-wrap:nowrap;padding:10px 14px;gap:8px}
@@ -534,10 +548,10 @@
       <span class="logo">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-11Z" stroke="#fff" stroke-width="1.6"/><path d="M8.5 12.2l2.3 2.3 4.7-4.8" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </span>
-      <span class="txt">简历评审助手<small id="brandSub">文本脱敏后交由模型评审</small></span>
+      <span class="txt">简历评审助手<small id="brandSub">__VERSION_LABEL__</small></span>
     </div>
 
-    <nav style="display:flex;flex-direction:column;gap:4px">
+    <nav class="side-nav">
       <button class="nav on" id="navNew">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <span>新建评审</span>
@@ -554,11 +568,16 @@
       <div class="hist-empty">还没有记录。<br>评完第一份就会出现在这里。</div>
     </div>
     <div class="side-foot">
-      <div><b>隐私</b>　文本脱敏后发模型；图片需你确认；<span id="privacyReports">本地报告在 <code style="color:#93a4bf">reports/</code></span></div>
-      <div><b>不预测</b>　不给通过率，不代写正文</div>
-      <div><b>反馈</b>　<a href="https://github.com/xixi178249/resume-reviewer/issues"
-        target="_blank" rel="noopener">发现问题 / 提建议</a>　报告里说错的，直接告诉我</div>
-      <div><b>规则</b>　<a href="/rules" target="_blank" rel="noopener">评分规则公开</a>　分数怎么算，你自己能核</div>
+      <div class="fr"><b>隐私</b><span>文本脱敏后发模型；图片需你确认；
+        <span id="privacyReports">报告在 <code style="color:#93a4bf">reports/</code></span></span></div>
+      <div class="fr"><b>不预测</b><span>不给通过率，不代写正文</span></div>
+      <div class="fr"><b>反馈</b><a href="https://github.com/xixi178249/resume-reviewer/issues"
+        target="_blank" rel="noopener">GitHub Issues</a><span>报告里说错的，直接告诉我</span></div>
+      <div class="fr"><b>文档</b><a href="/rules" target="_blank" rel="noopener">评分规则</a>
+        <a href="/privacy" target="_blank" rel="noopener">隐私</a>
+        <a href="/changelog" target="_blank" rel="noopener">更新日志</a></div>
+      <div class="foot-ver" id="footVer">__VERSION_LABEL__</div>
+      <div class="foot-cold" id="coldNote">在线版首次打开约 1 分钟（免费实例冷启动），之后很快。</div>
     </div>
   </aside>
 
@@ -588,7 +607,7 @@
     <div class="work-head">
       <div>
         <h1 id="workTitle">新建评审</h1>
-        <p id="workSub">上传一份简历：基础评测 1~5 秒，AI 深评 15~45 秒</p>
+        <p id="workSub">上传一份简历：基础评测通常 1~5 秒</p>
       </div>
       <div class="steps" id="steps">
         <span class="step-chip on" data-step="1"><i>1</i>上传</span>
@@ -629,7 +648,7 @@
       </div>
 
       <div id="pane-text" class="hide">
-        <textarea id="paste" style="min-height:196px" placeholder="把简历文字粘贴到这里…&#10;&#10;写不全也能贴：不到 120 字会给「先补哪些信息」的建议，不会硬塞一个分数。手机号、邮箱、身份证会在发给模型前替换成「已脱敏」。"></textarea>
+        <textarea id="paste" style="min-height:196px" placeholder="把简历文字粘贴到这里…&#10;&#10;少于 40 字不收（内容不够，评了也是瞎猜）；40~120 字只给「先补哪些信息」的建议，不打分；120 字以上才评分。手机号、邮箱、身份证会在发给模型前打码（邮箱只遮中间，域名保留）。"></textarea>
       </div>
 
       <div class="row" id="fileRow" style="margin-top:12px;display:none">
@@ -674,8 +693,8 @@
         <div>
           <label for="repeat">评审次数 <span class="tip">单次会抖 ±5 分</span></label>
           <select id="repeat">
-            <option value="1">1 次 · 约 15~45 秒</option>
-            <option value="3">3 次取中位 · 更稳（3 倍消耗）</option>
+            <option value="1" data-local="1 次 · 通常 1~5 秒" data-llm="1 次 · 通常 15~45 秒">1 次 · 通常 1~5 秒</option>
+            <option value="3" data-local="3 次取中位 · 仅 AI 深评可用" data-llm="3 次取中位 · 更稳（3 倍消耗，约 1~2 分钟）">3 次取中位 · 仅 AI 深评可用</option>
           </select>
         </div>
         <div>
@@ -772,6 +791,23 @@ const $ = s => document.querySelector(s);
 // 打开后立刻用 /api/health 返回的真实值覆盖——三处文案不许各写各的。
 const THIN = {min_chars:40, advisory_max:120};
 
+// 三档口径只在这里拼一次：少于 min_chars 不收；min_chars~advisory_max 只给建议不打分；
+// 超过 advisory_max 才评分。以前只写了「不到 120 字给建议」，用户不知道还有 40 字的拒收线。
+function thinHint(){
+  return `少于 ${THIN.min_chars} 字不收；${THIN.min_chars}~${THIN.advisory_max} 字只给补全建议、不打分`;
+}
+function thinPlaceholder(){
+  return '把简历文字粘贴到这里…\n\n'
+    + `少于 ${THIN.min_chars} 字不收（内容不够，评了也是瞎猜）；`
+    + `${THIN.min_chars}~${THIN.advisory_max} 字只给「先补哪些信息」的建议，不打分；`
+    + `${THIN.advisory_max} 字以上才评分。`
+    + '手机号、邮箱、身份证会在发给模型前打码（邮箱只遮中间，域名保留）。';
+}
+function applyThinCopy(){
+  const p = $('#paste'); if (p) p.placeholder = thinPlaceholder();
+}
+applyThinCopy();
+
 // 冷启动提示：只负责「告诉用户在等什么」，不假装进度。
 const wakeOverlay = (() => {
   let timer = null, t0 = 0;
@@ -791,12 +827,29 @@ const wakeOverlay = (() => {
   };
 })();
 
+// 「应用 vX · 量表 vY」是全站唯一一种版本写法：版本号来自 /api/health
+// （服务端读 VERSION 文件），量表号来自 rubric 配置，前端绝不自拼死版本号。
+function versionLabel(meta){
+  if (!meta || !meta.version) return '';
+  const rub = meta.rubric_version
+    ? ' · 量表 ' + (/^v/i.test(meta.rubric_version) ? meta.rubric_version : 'v' + meta.rubric_version)
+    : '';
+  return '应用 v' + meta.version + rub;
+}
+
 // 页头原来把部署方式写死了，公网访问时是错的：按实际访问地址说清楚。
 function applyDeployment(meta){
-  const sub = $('#brandSub'); if (!sub) return;
   const local = ['localhost', '127.0.0.1', '::1', ''].includes(location.hostname);
-  const ver = meta && meta.version ? ` v${meta.version}` : '';
-  sub.textContent = (local ? '本机运行' : '在线版') + ver + ' · 文本脱敏后交由模型评审';
+  const label = versionLabel(meta);
+  const sub = $('#brandSub');
+  if (sub){
+    sub.textContent = (local ? '本机运行' : '在线版') + (label ? ' · ' + label : '');
+  }
+  const foot = $('#footVer');
+  if (foot && label) foot.textContent = label;
+  // 冷启动说明只对公网版成立，本机跑的时候提它只会让人以为启动慢
+  const cold = $('#coldNote');
+  if (cold) cold.classList.toggle('hide', local);
 }
 
 // ---------- 启动自检 ----------
@@ -815,6 +868,7 @@ function applyDeployment(meta){
     if (!d.ok) throw new Error('bad');
     wakeOverlay.stop();
     if (d.thin) Object.assign(THIN, d.thin);
+    applyThinCopy();
     applyDeployment(d);
     if (d.mock) show('当前是 <b>MOCK 模式</b>，评审结果是假数据。去掉 --mock 重启才是真实评审。');
     ENGINE_META = d;
@@ -868,6 +922,37 @@ function applyRetention(meta){
 // 以为整个工具不能用。两条路走同一套 rubric、同一套阈值、同一份报告结构，
 // 差别只在「有没有模型逐句改写」——不该拿它当门槛。
 let REVIEW_MODE = 'local';
+// 当前处于第几步：模式切换时只在第 1 步刷新页头说明，第 2 步刷的是耗时提示
+let STEP = 1;
+
+// 耗时文案只有一个出口：基础评测是本地规则计算，永远是 1~5 秒；
+// 只有 AI 深评才谈 15~45 秒、3 次约 1~2 分钟。任何地方要写耗时都调这里，
+// 免得出现「基础模式却写着 15~45 秒」这种自相矛盾的文案。
+function reviewEta(reps){
+  if (REVIEW_MODE !== 'llm') return '评一次：通常 1~5 秒';
+  return (reps === 3) ? '3 次评审：通常 1~2 分钟' : '评一次：通常 15~45 秒';
+}
+function workSubForStep1(){
+  return REVIEW_MODE === 'llm'
+    ? '上传一份简历：AI 深评通常 15~45 秒'
+    : '上传一份简历：基础评测通常 1~5 秒';
+}
+// 次数下拉的选项名随模式变（DOM 里只有一份，靠 data-local / data-llm 两套文案）
+function syncModeCopy(){
+  const rep = $('#repeat');
+  if (rep){
+    for (const op of rep.options){
+      const label = REVIEW_MODE === 'llm' ? op.dataset.llm : op.dataset.local;
+      if (label) op.textContent = label;
+    }
+  }
+  if (STEP === 1){
+    const ws = $('#workSub'); if (ws) ws.textContent = workSubForStep1();
+  } else if (STEP === 2){
+    const reps = parseInt(($('#repeat') || {}).value, 10) || 1;
+    $('#stepHint').textContent = reviewEta(reps);
+  }
+}
 
 function loadKey(){
   try{
@@ -941,6 +1026,7 @@ function setMode(mode, opts){
   }
   $('#keyTip').textContent = wantKey ? '必填：没 key 无法调用模型' : '填你自己的 key';
   saveKey();
+  syncModeCopy();
   updateKeyHints();
   updateNoKeyHint();
   if (wantKey && opts && opts.focus){
@@ -969,6 +1055,10 @@ $('#modeField').addEventListener('keydown', (e) => {
   setMode(REVIEW_MODE === 'llm' ? 'local' : 'llm', {focus:true});
 });
 setMode(REVIEW_MODE);
+// 改次数不改模式也要重算耗时提示，否则「3 次」还显示单次时长
+$('#repeat').addEventListener('change', () => {
+  if (STEP === 2) $('#stepHint').textContent = reviewEta(parseInt($('#repeat').value, 10) || 1);
+});
 
 $('#apiKey').addEventListener('input', () => { saveKey(); updateKeyHints(); updateNoKeyHint(); });
 $('#baseUrl').addEventListener('input', saveKey);
@@ -1067,6 +1157,7 @@ function apiError(r){
 
 // ---------- 步骤 ----------
 function setStep(n){
+  STEP = n;
   document.querySelectorAll('#steps .step-chip').forEach(c => {
     const k = +c.dataset.step;
     c.classList.toggle('on', k === n);
@@ -1079,11 +1170,11 @@ function setStep(n){
   $('#facts').classList.toggle('hide', n !== 1);
   $('#toolkit').classList.toggle('hide', n === 3);
   $('#stepHint').textContent = n === 1
-    ? (MODE === 'text' ? '太短会先给补全建议、不评分；写清经历与结果才有得评' : '识别文本大约 1~3 秒')
-    : (n === 2 ? `评一次约 ${($('#repeat') && $('#repeat').value === '3') ? '1~2 分钟' : '15~45 秒'}` : '');
+    ? (MODE === 'text' ? thinHint() : '识别文本大约 1~3 秒')
+    : (n === 2 ? reviewEta(parseInt(($('#repeat') || {}).value, 10) || 1) : '');
   $('#workTitle').textContent = n === 1 ? '新建评审' : (n === 2 ? '确认岗位' : '报告已生成');
   $('#workSub').textContent = n === 1
-    ? '上传一份简历：基础评测 1~5 秒，AI 深评 15~45 秒'
+    ? workSubForStep1()
     : (n === 2 ? '填岗位和 JD，越具体越能算清"够不够这个岗"' : '报告在中间，下载与复制都在下面');
 }
 
@@ -1143,9 +1234,7 @@ document.querySelectorAll('.seg button').forEach(t => t.onclick = () => {
   $('#pane-file').classList.toggle('hide', MODE !== 'file');
   $('#pane-text').classList.toggle('hide', MODE !== 'text');
   $('#fileRow').style.display = (MODE === 'file' && PICKED) ? 'flex' : 'none';
-  $('#stepHint').textContent = MODE === 'text'
-    ? '太短会先给补全建议、不评分；写清经历与结果才有得评'
-    : '识别文本大约 1~3 秒';
+  $('#stepHint').textContent = MODE === 'text' ? thinHint() : '识别文本大约 1~3 秒';
   if (MODE === 'text') $('#paste').focus();
 });
 
@@ -1345,8 +1434,7 @@ $('#reviewBtn').onclick = async () => {
   btn.disabled = true;
   T0 = Date.now();
   const reps = REVIEW_MODE === 'llm' ? (parseInt($('#repeat').value, 10) || 1) : 1;
-  const eta = REVIEW_MODE !== 'llm' ? '通常 1~5 秒'
-    : (reps === 1 ? '通常 15~45 秒' : '3 次评审，通常 1~2 分钟');
+  const eta = reviewEta(reps);
   TIMER = setInterval(() => {
     $('#wait').textContent = `已用 ${Math.round((Date.now()-T0)/1000)} 秒（${eta}）`;
   }, 500);

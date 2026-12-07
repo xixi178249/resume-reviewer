@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -118,8 +119,19 @@ class ContractTest(unittest.TestCase):
         self.assertLessEqual(len(doc["one_line_summary"]), 260)
 
 
+def _clauses(text: str) -> list[str]:
+    """把一句话切成小节，去掉项目符号；用来判断改写是不是只搬动了原文里的字。"""
+    text = re.sub(r"^[•·\-\*\s　]+", "", text or "")
+    return [c.strip() for c in re.split(r"[，,。；;、]", text) if c.strip()]
+
+
+def _squash(text: str) -> str:
+    """去掉「把/将/了」这类虚词再比较：删虚词是措辞，不是新增事实。"""
+    return text.replace("把", "").replace("将", "").replace("了", "").strip()
+
+
 class NoFabricationTest(unittest.TestCase):
-    """规则引擎只会「照抄 + 加占位符」，任何凭空数字都是 bug。"""
+    """规则引擎只重排原文、不新增事实；缺的事实转成追问，不写成占位符。"""
 
     CASES = [("weak", WEAK), ("good", GOOD), ("plain", PLAIN)]
 
@@ -145,11 +157,23 @@ class NoFabricationTest(unittest.TestCase):
                 self.assertIn(co.canon(rw["original"]), co.canon(text),
                               f"{name}: 待改的原句不在原文里")
 
-    def test_rewrites_need_user_confirm(self):
-        """规则引擎不知道你的真实成果，所有改写都必须标「本人确认」。"""
+    def test_rewrite_confirm_flag_follows_fact_strength(self):
+        """只搬动原文已有的字（调语序、删「把/了」）不必逼本人再确认；掺了新说法才要确认。
+
+        为什么允许 False：全标 True 时，每一条都必须人工过一遍，"能直接粘"的句子就没了；
+        但 False 必须是有底线的——改写里的每一小节都得在原文里找得到（去掉虚词后相等），
+        否则就是偷偷加了事实。
+        """
         for name, text, doc in self.all_docs():
             for rw in doc["rewrites"]:
-                self.assertTrue(rw["needs_user_confirm"], f"{name}: 改写没标需要本人确认")
+                self.assertIsInstance(rw["needs_user_confirm"], bool,
+                                      f"{name}: 确认标记必须是布尔值")
+                if rw["needs_user_confirm"]:
+                    continue
+                original_parts = [_squash(c) for c in _clauses(rw["original"])]
+                for part in _clauses(rw["rewritten"]):
+                    self.assertIn(_squash(part), original_parts,
+                                  f"{name}: 没标确认，却写了原文没有的话 -> {part!r}")
 
     def test_no_probability_language(self):
         for name, text, doc in self.all_docs():
@@ -157,11 +181,21 @@ class NoFabricationTest(unittest.TestCase):
             for bad in ("大概率", "大概率会", "可能会", "有望", "预计能"):
                 self.assertNotIn(bad, blob, f"{name}: 出现概率化表达 {bad}")
 
-    def test_placeholders_are_explicit(self):
-        """要人补的数字必须写成[待补充：…]，不能留半截句子。"""
+    def test_rewrites_are_paste_ready(self):
+        """改写必须是能直接粘回简历的完整句子；缺的事实交给 questions，不能留占位符。"""
         for name, text, doc in self.all_docs():
             for rw in doc["rewrites"]:
-                self.assertIn("[待补充", rw["rewritten"], f"{name}: 改写里缺占位符")
+                self.assertNotIn("[待补充", rw["rewritten"],
+                                 f"{name}: 改写里还留着占位符，没法直接粘")
+                self.assertTrue(rw["rewritten"].rstrip().endswith("。"),
+                                f"{name}: 改写不是完整句 -> {rw['rewritten']!r}")
+                qs = rw["questions"]
+                self.assertIsInstance(qs, list, f"{name}: questions 必须是 list")
+                self.assertTrue(1 <= len(qs) <= 3,
+                                f"{name}: questions 应给 1~3 条，实际 {len(qs)}")
+                for q in qs:
+                    self.assertTrue(q.endswith("？"), f"{name}: 追问没有问号 -> {q!r}")
+                    self.assertNotIn("[", q, f"{name}: 追问里不该有方括号占位 -> {q!r}")
 
 
 class GateConsistencyTest(unittest.TestCase):
@@ -477,22 +511,36 @@ class DimensionReportTest(unittest.TestCase):
         self.assertNotIn("改写框架", md)
 
     def test_all_placeholder_rewrites_say_framework(self):
-        # 全是占位符时给的是「框架」，标题不能叫「可以直接替换的写法」
+        # 全是占位符时给的是「框架」，标题不能叫「可以直接替换的写法」。
+        # 规则引擎已经不产占位符了，这里用显式构造的输入守住渲染逻辑（模型模式仍可能给）。
         doc = copy.deepcopy(self.doc)
-        doc["rewrites"] = doc["rewrites"][:2]
-        self.assertTrue(all("[待补充" in r["rewritten"] for r in doc["rewrites"]))
+        doc["rewrites"] = [
+            {"section": "经历", "original": "负责订单模块重构",
+             "rewritten": "负责订单模块重构，[待补充：覆盖模块数或耗时变化]",
+             "rationale": "补上结果幅度", "needs_user_confirm": True,
+             "fact_delta": "wording", "questions": []},
+            {"section": "经历", "original": "用 Go 实现限流与鉴权",
+             "rewritten": "用 Go 实现限流与鉴权，[待补充：压测并发量与错误率]",
+             "rationale": "补上压测规模", "needs_user_confirm": True,
+             "fact_delta": "wording", "questions": []},
+        ]
         md = self._render(doc)
         self.assertIn("## 2 条改写框架（先补事实，别直接复制）", md)
         self.assertNotIn("可以直接替换", md)
 
     def test_partial_placeholder_rewrites_add_note(self):
+        # 只有一部分条目带占位符时，要额外说明「其中有几条还要补事实」
         doc = copy.deepcopy(self.doc)
         doc["rewrites"] = [
-            doc["rewrites"][0],
+            {"section": "经历", "original": "负责订单模块重构",
+             "rewritten": "负责订单模块重构，[待补充：覆盖模块数]",
+             "rationale": "补上结果幅度", "needs_user_confirm": True,
+             "fact_delta": "wording", "questions": []},
             {"section": "技能", "original": "Java、Go",
              "rewritten": "Java、Go（按岗位要求排序）",
              "rationale": "把岗位最看重的语言放前面",
-             "needs_user_confirm": True, "fact_delta": "wording"},
+             "needs_user_confirm": True, "fact_delta": "wording",
+             "questions": ["这两个语言里，哪个你能当场写出代码？"]},
         ]
         md = self._render(doc)
         self.assertIn("> 其中 1 条还带 [待补充] 占位符，补完事实再粘。", md)
@@ -513,6 +561,87 @@ class DimensionReportTest(unittest.TestCase):
         md = self._render(self.doc, job="未提供（按简历里的求职意向推断）")
         self.assertIn("没填目标岗位", md)
         self.assertNotIn("正文里没出现「未提供", md)
+
+
+class PasteReadyRewriteTest(unittest.TestCase):
+    """验收：改写句要能直接粘回简历，缺的事实必须变成追问，而不是占位符。
+
+    三份文本故意取不同的信息量（有量化 / 弱动词多 / 信息极少），因为引擎最容易在
+    「没东西可写」时退回旧做法——给一句半截话让人自己补。
+    """
+
+    CASES = [
+        ("有量化", """孙七
+手机 13700000000 | 邮箱 sunqi@example.com
+求职意向：后端开发实习生
+
+项目经历
+校园会员系统 2024.09 - 2025.01
+- 负责会员体系，日活 3000
+- 参与订单模块重构，性能提升 60%
+- 用 Python 做过数据清洗
+"""),
+        ("弱动词多", """周八
+求职意向：后端开发实习生
+
+实习经历
+某公司 后端实习生 2025.03 - 2025.06
+- 参与了订单模块重构，性能提升 60%
+- 用 Python 做过数据清洗
+- 负责会员体系的日常答疑
+"""),
+        ("信息极少", """吴九
+技能：Python、SQL
+
+项目经历
+会员中心 2024.01 - 2024.06
+- 负责会员体系
+- 参与订单模块重构，性能提升 60%
+"""),
+    ]
+
+    def test_rewrites_have_no_placeholder(self):
+        for name, text in self.CASES:
+            doc, _ = le.review_text(text, "后端开发工程师")
+            for rw in doc["rewrites"]:
+                self.assertNotIn("[待补充", rw["rewritten"], f"{name}: 改写里还留着占位符")
+                self.assertNotIn("待补", rw["rewritten"], f"{name}: 改写里还留着占位符")
+
+    def test_rewrites_are_complete_sentences(self):
+        for name, text in self.CASES:
+            doc, _ = le.review_text(text, "后端开发工程师")
+            self.assertGreaterEqual(len(doc["rewrites"]), 2, f"{name}: 改写条数不够报告展示")
+            for rw in doc["rewrites"]:
+                self.assertTrue(rw["rewritten"].endswith("。"),
+                                f"{name}: 不是完整句 -> {rw['rewritten']!r}")
+
+    def test_questions_are_asked_instead(self):
+        asked_any = False
+        for name, text in self.CASES:
+            doc, _ = le.review_text(text, "后端开发工程师")
+            for rw in doc["rewrites"]:
+                qs = rw["questions"]
+                self.assertIsInstance(qs, list, f"{name}: questions 必须是 list[str]")
+                self.assertLessEqual(len(qs), 3, f"{name}: 一条改写最多问 3 句")
+                for q in qs:
+                    self.assertIsInstance(q, str, f"{name}: 追问必须是字符串")
+                    self.assertTrue(q.endswith("？"), f"{name}: 追问没有问号 -> {q!r}")
+                asked_any = asked_any or bool(qs)
+        self.assertTrue(asked_any, "整份简历一条追问都没有：缺的事实应该转成 questions")
+
+    def test_rewrites_introduce_no_new_numbers(self):
+        for name, text in self.CASES:
+            doc, _ = le.review_text(text, "后端开发工程师")
+            allowed = co.numbers_in(text)
+            for rw in doc["rewrites"]:
+                extra = co.numbers_in(rw["rewritten"]) - allowed
+                self.assertFalse(extra, f"{name}: 改写里出现了原文没有的数字 {extra}")
+
+    def test_gate_still_accepts(self):
+        for name, text in self.CASES:
+            _, gate = le.review_text(text, "后端开发工程师")
+            codes = [b.get("code") for b in (gate.get("blockers") or [])]
+            self.assertTrue(gate.get("eligible"), f"{name}: 被门禁拒收 {codes}")
 
 
 if __name__ == "__main__":

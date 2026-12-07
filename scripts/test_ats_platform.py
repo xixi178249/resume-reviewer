@@ -155,6 +155,31 @@ class EvaluateTest(unittest.TestCase):
         self.assertIn("没填目标岗位", text)
         self.assertIn("不猜", text)
 
+    def test_format_unassessed_is_listed_separately(self):
+        # 版面类没评的条数要单列，不能混进「? 要你自己核」或「有风险」
+        rows = A.evaluate(GOOD, "后端开发")
+        lines = A.to_markdown(rows, "后端开发", format_unassessed=10)
+        self.assertTrue(any("未评（未发送页面图）10 条" in ln for ln in lines))
+        plain = A.to_markdown(rows, "后端开发")
+        self.assertFalse(any("未评（未发送页面图）" in ln for ln in plain),
+                         "没有未评项时不要凭空多一行")
+
+    def test_unassessed_layout_rows_leave_the_judged_unknown_count(self):
+        # 「? 条要你自己核」只算判过的：页面图没发时，版面类要从这个数里扣掉
+        rows = A.evaluate(GOOD, "后端开发")
+        cnt = A.summary(rows)
+        layout = sum(
+            1 for row in rows for c in row["checks"]
+            if c["status"] == A.UNKNOWN and c["id"].startswith("layout_")
+        )
+        self.assertGreaterEqual(layout, 1, "这组数据应该触发版面类检查")
+        text = "\n".join(A.to_markdown(rows, "后端开发", format_unassessed=10))
+        self.assertIn(f"? {cnt[A.UNKNOWN] - layout} 条要你自己核", text)
+        self.assertNotIn(f"? {cnt[A.UNKNOWN]} 条要你自己核", text,
+                         "未评的版面类不能留在「判过但判不出」的计数里")
+        self.assertIn("另有 10 条未评（未发送页面图）", text)
+        self.assertIn("上面 ? 数不含它们", text)
+
     def test_summary_counts_add_up(self):
         rows = A.evaluate(GOOD, "后端开发")
         cnt = A.summary(rows)
@@ -191,10 +216,12 @@ class PromptWiringTest(unittest.TestCase):
 
 
 class WhyDedupeTest(unittest.TestCase):
-    """同一个理由只说一次：关键词合并成一条总项，其余 why 第二次起写「（同上）」。
+    """同一个理由只说一次：关键词合并成一条总项，其余 why 用编号脚注、节末统一说明。
 
-    评测报告点名过：关键词那句 why 逐平台重复 4~5 次，读者会以为有 4~5 个问题。
-    这里钉住的是「同一句话全节最多出现一次」——把去重逻辑删掉，这些断言会变红。
+    评测报告点名过：关键词那句 why 逐平台重复 4~5 次，读者会以为有 4~5 个问题；
+    v2.7.3 又点名「（同上）」出现了 8 次，读者还是得自己回翻。现在同一句理由
+    （归一化后）共用一个编号，完整句子只在节末「理由说明」出现一次。
+    这里钉住的是「同一句话全节最多完整出现一次」——把去重逻辑删掉，这些断言会变红。
     """
 
     JOB = "产品经理"  # GOOD 正文里没有「产品经理」，5 个平台的关键词检查都会是 missing
@@ -224,10 +251,19 @@ class WhyDedupeTest(unittest.TestCase):
                 self.md.count(why), 1, f"这句理由在 ATS 节里重复了：{why[:20]}"
             )
 
-    def test_repeated_why_uses_same_as_above(self):
-        # 「版面」这条 why 在 4 个平台都会判 unknown：第一次完整，后面必须写（同上）
-        self.assertIn("版面（分栏、表格、页眉页脚）在正文里看不到", self.md)
-        self.assertIn("（同上）", self.md)
+    def test_repeated_why_uses_numbered_footnote(self):
+        # 「版面」这条 why 在多个平台都会判 unknown：现在只完整说一次，
+        # 其余出现处标脚注编号，节末统一说明（不再用「（同上）」让读者回翻）
+        why = "版面（分栏、表格、页眉页脚）在正文里看不到"
+        self.assertEqual(self.md.count(why), 1, "同一句理由只允许完整出现一次")
+        self.assertIn("> 理由说明：", self.md, "节末必须有统一的理由说明")
+        self.assertIn("[1]", self.md, "第一次出现的理由要有 [1] 脚注")
+        nums = re.findall(r"见理由 \[(\d+)\]", self.md)
+        self.assertGreaterEqual(len(nums), 2, "重复理由应标编号脚注")
+        self.assertLess(
+            len(set(nums)), len(nums), "同一句理由应该复用同一个编号，而不是各编各的"
+        )
+        self.assertNotIn("（同上）", self.md, "「（同上）」这个写法已经删掉")
 
     def test_covered_keyword_rows_point_to_summary(self):
         covered = sum(

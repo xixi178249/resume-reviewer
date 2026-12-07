@@ -17,9 +17,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rubric  # noqa: E402
 
-# 与 extract_text.py 保持一致的脱敏口径
-PHONE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+# 与 extract_text.py 保持一致的脱敏口径（两处规则必须同改）
+# 手机号只认独立号码：不紧邻字母数字与 @/.，避免把邮箱本地部分的号码切一半
+PHONE = re.compile(r"(?<![A-Za-z0-9.@])1[3-9]\d{9}(?![A-Za-z0-9@])")
+EMAIL = re.compile(r"([\w.+-]+)@([\w-]+\.[\w.]+)")
 ID_CARD = re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)")
 DOB_LINE = re.compile(r"(出生|生日|出生年月|birth)", re.I)
 DOB_FULL = re.compile(r"\d{4}\s*年\s*\d{1,2}\s*月(\s*\d{1,2}\s*日)?|\d{4}\s*年\s*生")
@@ -44,11 +45,24 @@ class Ingest:
     notes: list[str] = field(default_factory=list)
 
 
+def mask_email(match: "re.Match[str]") -> str:
+    """邮箱只遮本地部分的中间，保留域名：1***8@163.com。
+
+    全遮成「[邮箱已脱敏]」用户认不出自己贴的是哪个邮箱；只留首尾字符
+    足以让人核对，又不足以还原。extract_text.py 里是同一份实现。
+    """
+    local, domain = match.group(1), match.group(2)
+    if len(local) <= 2:
+        return local[:1] + "***@" + domain
+    return local[0] + "***" + local[-1] + "@" + domain
+
+
 def desensitize(text: str) -> str:
     """只留评审必须的信息：删掉手机号、邮箱、身份证，出生日期保留年。"""
     text = ID_CARD.sub("[身份证已脱敏]", text)
+    # 邮箱先于手机号：本地部分本身可能就是一串手机号
+    text = EMAIL.sub(mask_email, text)
     text = PHONE.sub("[手机号已脱敏]", text)
-    text = EMAIL.sub("[邮箱已脱敏]", text)
     out = []
     for line in text.splitlines():
         if DOB_LINE.search(line):

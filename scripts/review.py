@@ -40,11 +40,38 @@ VERDICT_CN = {
 
 
 # ---------------------------------------------------------------- 报告零件
+_BULLET = re.compile(r"^[\s•·\-–—*]+")
+
+
+def _bare(text: str) -> str:
+    """去掉项目符号与首尾空白，用来比较「改写」和「原句」的实际内容。"""
+    return _BULLET.sub("", str(text or "")).strip()
+
+
+def is_truncation(original: str, rewritten: str) -> bool:
+    """改写只是把原句砍短——那不是改写，是把事实删了。
+
+    为什么必须拦：LLM 偶尔会把「负责会员体系，参与订单模块重构，性能提升 60%」
+    「改写」成「负责会员体系」，报告却把它列为「可直接复制」，用户一键粘回简历，
+    等于把两段经历和唯一的数字删掉。宁可这一条不给，也不能给出去掉事实的句子。
+    """
+    orig, new = _bare(original), _bare(rewritten)
+    if not orig or not new:
+        return False
+    if new == orig:
+        return False
+    # 去掉结尾标点再比，避免「…60%」vs「…60%。」被判成截断
+    norm_o = orig.rstrip("。；;，,、")
+    norm_n = new.rstrip("。；;，,、")
+    return len(norm_n) < len(norm_o) and norm_o.startswith(norm_n)
+
+
 def select_rewrites(doc: dict, resume: str = "") -> tuple[list[dict], int]:
     """挑出可以放进"改写建议"区的条目。
 
-    含编造数字的（改写里出现原文没有的数字）一律撤下——这是本产品最重要的一条红线。
-    返回 (可展示的前 3 条, 因编造数字被撤下的条数)。
+    两类一律撤下：①改写里出现原文没有的数字（本产品最重要的红线）；
+    ②改写只是原句的截断（删事实）。
+    返回 (可展示的前 3 条, 被撤下的条数)。
     注意：超出 3 条的"多余改写"不算被撤下，不能写进报告，否则等于诬告模型。
     """
     all_rw = doc.get("rewrites") or []
@@ -55,6 +82,7 @@ def select_rewrites(doc: dict, resume: str = "") -> tuple[list[dict], int]:
             if not (check_output.numbers_in(r.get("rewritten", ""))
                     - check_output.numbers_in(resume))
         ]
+    pool = [r for r in pool if not is_truncation(r.get("original", ""), r.get("rewritten", ""))]
     return pool[:3], len(all_rw) - len(pool)
 
 
@@ -73,6 +101,8 @@ def directly_copyable(rewrite: dict) -> bool:
     if rewrite.get("needs_user_confirm") is True:
         return False
     if PLACEHOLDER_RE.search(rewrite.get("rewritten") or ""):
+        return False
+    if is_truncation(rewrite.get("original", ""), rewrite.get("rewritten", "")):
         return False
     return True
 
@@ -509,6 +539,66 @@ def _ats_job(job: str) -> str:
     return "" if "未提供" in text else text
 
 
+def _format_badge(fr: dict) -> str:
+    """报告顶部的格式徽章：只说「看过的那部分」能得出的结论。
+
+    为什么要拆「已评/未评」：`format_review.verdict` 是整体结论，但本地引擎没有
+    页面图时 `visual_level.known=false`（版面 10 项一条都没看）。这时直接显示
+    「⚠️ 格式有风险」，等于拿「没看」冒充「看了有问题」——外部评测点过这一条。
+
+    规则：
+      - blocking 直接报 ⛔：check_output 已校验它必须有文本层证据（没联系方式、
+        乱码、缺章节），这部分纯文本就能判，不是猜的；
+      - known=false → 「格式未评（需要页面图）」，等用户补图再判；
+      - known=true（真的看了 10 项）→ 才按 checks/verdict 说风险；
+      - 老结果没有 visual_level 字段 → 退回按 verdict 显示（那时还没有「未评」概念）。
+    """
+    if not isinstance(fr, dict) or not fr:
+        return ""
+    if fr.get("verdict") == "blocking":
+        return "⛔ 格式会让人看不到内容"
+    visual = fr.get("visual_level")
+    if not isinstance(visual, dict):
+        # 兼容没有 visual_level 的旧结果：只能按引擎给的整体结论
+        return {"risky": "⚠️ 格式有风险", "clean": "✅ 格式没问题"}.get(
+            fr.get("verdict", ""), ""
+        )
+    if visual.get("known") is not True:
+        # 一条版面都没看：不拿 verdict 说「有风险」
+        return "格式未评（需要页面图）"
+    checks = [c for c in (visual.get("checks") or []) if isinstance(c, dict)]
+    assessed = [c for c in checks if isinstance(c.get("ok"), bool)]
+    if not assessed:
+        return "格式未评（需要页面图）"
+    fatal = rubric.ats_blocking_items()
+    if any(c.get("item") in fatal and c.get("ok") is False for c in assessed):
+        return "⛔ 格式会让人看不到内容"
+    if fr.get("verdict") == "risky" or any(c.get("ok") is False for c in assessed):
+        return "⚠️ 格式有风险"
+    if all(c.get("ok") is True for c in checks):
+        return "✅ 格式没问题"
+    return "格式未评"
+
+
+def _format_unassessed(fr: dict) -> int:
+    """版面 10 项里还没评的条数；没有页面图时整块都算未评。
+
+    ATS 节统计里单列这个数（`未评（未发送页面图）N 条`），让读者一眼看出
+    「判不出」不等于「有问题」——只是没看。
+    """
+    visual = (fr or {}).get("visual_level")
+    if not isinstance(visual, dict):
+        return 0  # 旧结果没有视觉层信息，别凭空报一个「未评 N 条」
+    total = len(rubric.ats_visual_items())
+    if visual.get("known") is not True:
+        return total
+    assessed = sum(
+        1 for c in visual.get("checks") or []
+        if isinstance(c, dict) and isinstance(c.get("ok"), bool)
+    )
+    return max(0, total - assessed)
+
+
 def render(
     doc: dict, src: Path, job: str, notes: list[str], problem: list[str],
     resume: str = "", scores: list | None = None, delta: int | None = None,
@@ -527,9 +617,7 @@ def render(
     hr = "✅ 过" if (doc.get("gate_hr") or {}).get("pass") else "❌ 不过"
     iv = "✅ 过" if (doc.get("gate_interview") or {}).get("pass") else "❌ 会挂"
     fr = doc.get("format_review") or {}
-    fmt = {"blocking": "⛔ 格式会让人看不到内容", "risky": "⚠️ 格式有风险", "clean": "✅ 格式没问题"}.get(
-        fr.get("verdict", ""), ""
-    )
+    fmt = _format_badge(fr)
 
     L: list[str] = []
     L.append(f"# 简历评审 · {src.stem}")
@@ -540,7 +628,8 @@ def render(
     L.append(f"> 评价标准：{doc.get('schema_version') or '—'}（同一套量表，与你用哪个 key、哪个模型无关）")
     L.append(f"> 计分口径：{_scoring_basis(doc)}")
     if retention:
-        L.append(f"> 保存方式：{retention}")
+        # 页面上已经有「下载 .json」按钮；报告会被单独转发，这里点明还有结构化原件
+        L.append(f"> 保存方式：{retention}　报告另有 .json 原始结果可下载。")
     L.append("")
     spread = ""
     if scores and len(scores) > 1:
@@ -585,7 +674,9 @@ def render(
     if resume.strip():
         ats_job = _ats_job(job)
         rows = ats_platform.evaluate(resume, ats_job)
-        lines = ats_platform.to_markdown(rows, ats_job)
+        lines = ats_platform.to_markdown(
+            rows, ats_job, format_unassessed=_format_unassessed(fr)
+        )
         if lines:
             L.append("## 招聘系统（ATS）能不能读出来")
             L.append("")
@@ -623,18 +714,28 @@ def render(
             L.append("")
             L.append(f"- 原来：`{r.get('original', '').strip()}`")
             L.append(f"- 改成：`{r.get('rewritten', '').strip()}`")
+            # 缺的事实直接问用户，比只留一个 [待补充] 占位符更容易拿到真材料
+            questions = [
+                str(q).strip()
+                for q in (r.get("questions") or [])
+                if str(q or "").strip()
+            ]
+            if questions:
+                L.append("- 还需要你补一句：")
+                for q in questions:
+                    L.append(f"  - {q}")
             why = (r.get("rationale") or "").strip()
             if why:
                 L.append(f"- 为什么：{why}")
             delta = str(r.get("fact_delta") or "")
             if r.get("needs_user_confirm") and delta not in ("", "none", "wording"):
                 L.append("- ⚠️ 这条改了事实强度，**投之前先确认自己真的做到了，不能一键直接复制**")
-            if PLACEHOLDER_RE.search(r.get("rewritten") or ""):
+            if not questions and PLACEHOLDER_RE.search(r.get("rewritten") or ""):
                 L.append("- ⚠️ 这条还有待补充事实，补全后才能使用")
             L.append("")
 
     if dropped:
-        L.append(f"> 另有 {dropped} 条改写因新增数字、无法回指原文或事实未经确认，已从正式建议中撤下。")
+        L.append(f"> 另有 {dropped} 条改写因新增数字、把原句截短或事实未经确认，已从正式建议中撤下。")
         L.append("")
 
     block = paste_lines(doc, resume, rewrites)
@@ -645,7 +746,13 @@ def render(
         L.extend(block)
         L.append("```")
         L.append("")
-        L.append("> 这里只是可安全直接复制的改写片段，不是完整简历。需确认事实或含待补占位符的条目没有放进来。")
+        # 这行话要跟着数据说：本项目的规则引擎已经不产占位符了，
+        # 再写「含待补占位符的没放进来」会让人以为还有东西没修完。
+        if any(_has_placeholder(r.get("rewritten")) for r in (doc.get("rewrites") or [])):
+            note = "需确认事实、含待补占位符或只截取了原句一部分的条目没有放进来。"
+        else:
+            note = "需确认事实或只截取了原句一部分的条目没有放进来。"
+        L.append(f"> 这里只是可安全直接复制的改写片段，不是完整简历。{note}")
         L.append("")
 
     L.extend(_followup_section(doc))

@@ -165,22 +165,60 @@ def _keyword_platforms(rows: list[dict]) -> list[str]:
     ]
 
 
-def to_markdown(rows: list[dict], job: str = "") -> list[str]:
+def _why_key(why: str) -> str:
+    """同一句 why 的归一化形式：空格、换行、全半角空白的差别不算不同理由。
+
+    为什么需要：同一件事由不同平台的探针生成，句子里的空白可能不一致；不归一化
+    就会出现「同一句话占了两个编号」，读者反而更难对上。
+    """
+    return re.sub(r"\s+", " ", why).strip()
+
+
+def to_markdown(
+    rows: list[dict], job: str = "", format_unassessed: int = 0
+) -> list[str]:
     """渲染成报告里的一节（不含标题，由 review.py 决定放哪）。
 
-    为什么理由要全局去重：关键词那条的 why 是同一句话，逐平台重复 4~5 次，读者
-    会以为有 4~5 个问题；同一个理由只说一次、平台列表里指回上面那条总项，
-    才看得出「这只是同一件事」。其余 why 第二次出现起写「（同上）」。
+    为什么理由要用编号脚注：关键词那条的 why 是同一句话，逐平台重复 4~5 次，读者
+    会以为有 4~5 个问题。现在每句理由只在节末「理由说明」里完整写一次，平台列表
+    里只标 `[n]`；同一句理由（归一化后）共用一个号——比以前的「（同上）」更好对，
+    因为读者不用往回翻，也不用猜「同上」指的是哪一条。
+
+    format_unassessed 是「版面项有几条没评」（没有页面图时由 review.py 传入）：
+    单列在统计行下面，并从「? 条要你自己核」里扣掉——「没看」和「看了但判不出」
+    是两件事，混在一个数里会让读者以为真的检查过一遍。
     """
     if not rows:
         return []
     job_s = (job or "").strip()
     cnt = summary(rows)
+    # 没有页面图时，平台列表里的版面类检查也不该算进「判过但判不出」的那一栏
+    unassessed_rows = 0
+    if format_unassessed > 0:
+        unassessed_rows = sum(
+            1
+            for row in rows
+            for c in row.get("checks") or []
+            if c.get("status") == UNKNOWN
+            and str(c.get("id", "")).startswith("layout_")
+        )
+    judged_unknown = cnt[UNKNOWN] - unassessed_rows
     L: list[str] = []
-    L.append(
+    stats = (
         f"系统先读一遍，人再读一遍。下面按平台列它在意什么："
-        f"✓ {cnt[OK]} 条已满足、✗ {cnt[MISSING]} 条没满足、? {cnt[UNKNOWN]} 条要你自己核。"
+        f"✓ {cnt[OK]} 条已满足、✗ {cnt[MISSING]} 条没满足、"
+        f"? {judged_unknown} 条要你自己核"
     )
+    if format_unassessed > 0:
+        stats += f"；另有 {format_unassessed} 条未评（未发送页面图）"
+    L.append(stats + "。")
+    if format_unassessed > 0:
+        # 版面类检查没有页面图就判不了：单列出来，别让读者把它算进「风险」
+        L.append(
+            f"> 未评（未发送页面图）{format_unassessed} 条：版面、字体、留白这类检查得"
+            "看到页面图才判得出，先记「未评」，不算进格式风险；平台列表里对应的版面条"
+            "也标「判不出」，就是其中的几条，上面 ? 数不含它们。"
+        )
     L.append("")
     if not job_s:
         L.append("> 没填目标岗位，所以「关键词」那几条一律标成「判不出」——不猜。")
@@ -194,7 +232,18 @@ def to_markdown(rows: list[dict], job: str = "") -> list[str]:
                 f"检索的平台会吃亏。{_KEYWORD_NOTE}"
             )
             L.append("")
-    seen_why: set[str] = set()
+
+    why_order: list[str] = []
+    why_num: dict[str, int] = {}
+
+    def note(why: str) -> int:
+        """返回这句理由的脚注编号；同一句理由（归一化后）共用一个号。"""
+        key = _why_key(why)
+        if key not in why_num:
+            why_order.append(key)
+            why_num[key] = len(why_order)
+        return why_num[key]
+
     for row in rows:
         L.append(f"### {row['label']}")
         L.append("")
@@ -211,12 +260,17 @@ def to_markdown(rows: list[dict], job: str = "") -> list[str]:
                 L.append(f"- {mark} {word}：{c['text']}（理由见上面的关键词总项）")
                 continue
             why = (c.get("why") or "").strip()
-            if why and why in seen_why:
-                L.append(f"- {mark} {word}：{c['text']}　——　（同上）")
-                continue
             if why:
-                seen_why.add(why)
-            L.append(f"- {mark} {word}：{c['text']}　——　{why}")
+                # 完整理由只在节末说一次，这里只标编号
+                L.append(f"- {mark} {word}：{c['text']}　——　见理由 [{note(why)}]")
+            else:
+                L.append(f"- {mark} {word}：{c['text']}")
+        L.append("")
+
+    if why_order:
+        L.append("> 理由说明：")
+        for i, why in enumerate(why_order, 1):
+            L.append(f"> {i}) {why}")
         L.append("")
     L.append(
         "> 这些是公开信息与实测经验的总结，**不是任何平台的官方文档**；"

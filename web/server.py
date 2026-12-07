@@ -34,6 +34,7 @@ import chat_engine  # noqa: E402
 import ingest  # noqa: E402
 import local_engine  # noqa: E402
 import rules_page  # noqa: E402
+import info_pages  # noqa: E402
 import thin_resume  # noqa: E402
 import rubric  # noqa: E402
 import patch_protocol  # noqa: E402
@@ -53,6 +54,30 @@ try:
     )
 except OSError:
     APP_VERSION = "0.0.0"
+
+
+def _version_label() -> str:
+    """页面统一版本标签：「应用 vX · 量表 vY」。
+
+    两个号都从文件现读（仓库根 VERSION、config/rubric.yaml 的 prompt_version），
+    不在这里写死任何一处——写死就会重演「页脚 2.7.3、更新日志 2.7.4」的打架。
+    """
+    try:
+        return info_pages.version_label()
+    except Exception:  # noqa: BLE001 - 标签算不出来也不该让首页 500
+        return ("应用 v" + APP_VERSION) if APP_VERSION else ""
+
+
+def _page_html(name: str) -> bytes:
+    """读 web/ 下的静态页，把 __VERSION_LABEL__ 换成现读标签。
+
+    页面文件本身保持静态可断言（测试直接读 index.html 检查文案），
+    版本这种会变的字符串才在响应时注入，两边的校验互不影响。
+    """
+    text = (WEB / name).read_text(encoding="utf-8")
+    return text.replace("__VERSION_LABEL__", _version_label()).encode("utf-8")
+
+
 MAX_FILE = 30 * 1024 * 1024          # 单个文件 30MB（业务上限）
 # 请求体上限要按 base64 膨胀算：30MB 文件 → 约 40MB JSON，再留点余量。
 MAX_BODY = 45 * 1024 * 1024
@@ -763,15 +788,26 @@ def _api_review_impl(payload: dict, _emit_stage=None) -> dict:
             "warnings": [],
         }
     if thin_mode in ("junk", "short"):
-        cfg = rubric.thin()
+        # junk 与 short 是两种完全不同的毛病，不能共用一句话：
+        # 键盘乱敲 140 字会被判 junk，此时若还说「正文只有 140 字，低于 40 字」，
+        # 数字自相矛盾，用户会以为是字数统计坏了，而不是「这段文字读不出简历」。
+        n = thin_resume.chars(sess.get("text") or "")
+        if thin_mode == "junk":
+            msg = (
+                f"这段正文有 {n} 字，但读不出任何简历内容：像是乱码、键盘乱敲或占位符。"
+                f"换一份文件，或把学校 / 经历 / 技能任意两块粘进来。"
+            )
+        else:
+            cfg = rubric.thin()
+            msg = (
+                f"正文只有 {n} 字，低于 {cfg['min_chars']} 字，连结构建议都给不了。"
+                f"补上「学校/经历/技能」任意两块再来。"
+            )
         return {
             "ok": False,
             "code": "RESUME_TOO_THIN",
-            "error": (
-                f"正文只有 {thin_resume.chars(sess.get('text') or '')} 字，低于 {cfg['min_chars']} 字，"
-                f"连结构建议都给不了。补上「学校/经历/技能」任意两块再来。"
-            ),
-            "chars": thin_resume.chars(sess.get("text") or ""),
+            "error": msg,
+            "chars": n,
             "retryable": True,
         }
 
@@ -1826,16 +1862,22 @@ class Handler(BaseHTTPRequestHandler):
         # 否则带参数的页面一律 404 —— 这个坑真踩过：工作台想按 chat_id 恢复会话时打不开。
         route = self.path.split("?", 1)[0]
         if route in ("/", "/index.html"):
-            html = (WEB / "index.html").read_bytes()
-            self._send(200, html, "text/html; charset=utf-8")
+            # 不要把 index.html 直接 read_bytes：页脚/品牌区的版本号要在响应时注入
+            self._send(200, _page_html("index.html"), "text/html; charset=utf-8")
         elif route in ("/chat", "/chat.html"):
             page = WEB / "chat.html"
             if not page.exists():
                 self._send(404, b"chat.html not found", "text/plain; charset=utf-8")
             else:
-                self._send(200, page.read_bytes(), "text/html; charset=utf-8")
+                self._send(200, _page_html("chat.html"), "text/html; charset=utf-8")
         elif route == "/rules":
             self._send(200, rules_page.render().encode("utf-8"), "text/html; charset=utf-8")
+        elif route == "/privacy":
+            self._send(200, info_pages.render_privacy().encode("utf-8"),
+                       "text/html; charset=utf-8")
+        elif route == "/changelog":
+            self._send(200, info_pages.render_changelog().encode("utf-8"),
+                       "text/html; charset=utf-8")
         elif route == "/api/health":
             self._json({
                 "ok": True,

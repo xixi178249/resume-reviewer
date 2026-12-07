@@ -87,8 +87,11 @@ def extract(path: Path) -> str:
 
 
 # ---------------------------------------------------------------- 脱敏
-PHONE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+# 手机号只认「独立号码」：前后不能紧邻字母数字，也不能紧邻 @ 或 .，
+# 否则 13812345678@163.com 的本地部分会被当成手机号切掉一半，
+# 留下「[手机号已脱敏]@163.com」——域名还在、号码看着像没处理干净。
+PHONE = re.compile(r"(?<![A-Za-z0-9.@])1[3-9]\d{9}(?![A-Za-z0-9@])")
+EMAIL = re.compile(r"([\w.+-]+)@([\w-]+\.[\w.]+)")
 ID_CARD = re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)")
 # 只认"出生/生日"字段，或带 年/月 单位的完整日期。
 # 关键：绝不能吞掉 2022.09 - 2026.06 这类教育/工作起止时间——评审要用。
@@ -100,10 +103,25 @@ GITHUB = re.compile(r"(https?://)?(www\.)?(github\.com|gitee\.com)/[\w.-]+", re.
 LINKEDIN = re.compile(r"(https?://)?(www\.)?linkedin\.com/in/[\w-]+", re.I)
 
 
+def mask_email(match: "re.Match[str]") -> str:
+    """邮箱只遮本地部分的中间：1***8@163.com。
+
+    保留首尾字符和域名，是为了还能认出「这是同一个邮箱」——全遮成
+    「[邮箱已脱敏]」会让用户核对不上自己贴的是哪个邮箱；而只留首尾两字符
+    已经不足以还原地址。
+    scripts/ingest.py 里是同一份口径，改这里要同步改那边。
+    """
+    local, domain = match.group(1), match.group(2)
+    if len(local) <= 2:
+        return local[:1] + "***@" + domain
+    return local[0] + "***" + local[-1] + "@" + domain
+
+
 def desensitize(text: str) -> str:
     text = ID_CARD.sub("[身份证已脱敏]", text)
+    # 邮箱必须先于手机号：邮箱本地部分可能就是一串手机号（13812345678@163.com）
+    text = EMAIL.sub(mask_email, text)
     text = PHONE.sub("[手机号已脱敏]", text)
-    text = EMAIL.sub("[邮箱已脱敏]", text)
     text = GITHUB.sub("[代码主页已脱敏]", text)
     text = LINKEDIN.sub("[领英已脱敏]", text)
 

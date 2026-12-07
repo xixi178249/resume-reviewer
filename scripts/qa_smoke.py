@@ -236,7 +236,9 @@ def test_contract(base: str, mock: bool) -> str | None:
         return None
     rep = rv.get("report") or ""
     check("报告有分数", isinstance(rv.get("score"), int), f"score={rv.get('score')}")
-    check("报告含改写节", "条改写框架" in rep or "条建议改写" in rep or "条可以直接替换的写法" in rep)
+    # 改写节标题随数据变化：有可直接复制的写「可直接复制的改写片段」，
+    # 需要确认事实的写「N 条建议改写」，只剩框架的写「N 条改写框架」。
+    check("报告含改写节", any(k in rep for k in ("条改写框架", "条建议改写", "改写片段")))
     check("报告含今天要做的事", "今天先做这一件事" in rep)
     check("返回 gates 结构", isinstance(rv.get("gates"), dict) and "hr" in rv["gates"], str(rv.get("gates")))
     paste = rv.get("paste") or ""

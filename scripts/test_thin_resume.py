@@ -93,6 +93,25 @@ class ClassifyTest(unittest.TestCase):
         for bad in ("test", "简历", "暂无", "1111111111", "aaaaaaaaaa", "。。。。。。"):
             self.assertEqual(thin_resume.classify(bad), "junk", bad)
 
+    def test_keyboard_mash_is_junk(self):
+        """键盘乱敲字数够长也必须拒收——不能让它走到结构校验再报「未通过」。"""
+        cases = [
+            "asdfghjkl" * 14,                      # 140 字无空格
+            " ".join(["asdfghjkl"] * 14),          # 140 字带空格
+            "ab" * 70,
+            "abcdefghijklmnopqrstuvwxyz" * 2,      # 52 字母无空格
+        ]
+        for bad in cases:
+            self.assertGreaterEqual(thin_resume.chars(bad), 40, bad[:20])
+            self.assertEqual(thin_resume.classify(bad), "junk", bad[:20])
+
+    def test_english_resume_is_not_junk(self):
+        """真英文简历不能因为「没有中文」被判乱码。"""
+        text = ("Education: University of Nottingham, BSc Computer Science, 2021-2024.\n"
+                "Experience: Product intern at Acme, built SQL reports weekly.\n"
+                "Skills: Python, SQL, Excel, Figma.")
+        self.assertNotEqual(thin_resume.classify(text), "junk")
+
     def test_counts_without_whitespace(self):
         # 用像简历的杂字凑长度，再靠换行撑大——字数不该被空白灌水
         body = _pad(60)
@@ -258,7 +277,16 @@ class ServerTest(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertEqual(r["code"], "RESUME_TOO_THIN")
         self.assertTrue(r["retryable"])
-        self.assertIn(str(rubric.thin()["min_chars"]), r["error"], "错误信息要说清低于多少字")
+        # junk 与 short 的原因不同，文案不能混：126 字的乱码说「低于 40 字」会自相矛盾
+        self.assertIn("读不出", r["error"], "乱码要说清是「读不出简历内容」")
+        self.assertNotIn("低于", r["error"], "乱码不能说成「低于 40 字」")
+
+    def test_short_text_says_below_min(self):
+        self._put("张三 本科 计算机 想找实习")
+        r = self.review(mode="local")
+        self.assertEqual(r["code"], "RESUME_TOO_THIN")
+        self.assertIn(str(rubric.thin()["min_chars"]), r["error"], "写得太少要说清门槛")
+        self.assertNotIn("读不出", r["error"], "正常短文不能被说成乱码")
 
     def test_full_resume_still_scores(self):
         self._put(FULL)
