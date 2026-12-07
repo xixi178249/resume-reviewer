@@ -775,6 +775,23 @@ def _api_review_impl(payload: dict, _emit_stage=None) -> dict:
             "retryable": True,
         }
 
+    if thin_mode == "full" and thin_resume.no_resume_signal(sess.get("text") or ""):
+        # 「够长」不等于「是简历」：140 个随机汉字也超过 120 字，硬评下去会在最后一道
+        # 结构校验上失败，用户只看到「这次结果未通过事实与结构校验」，不知道原因。
+        # 一条学校/经历/技能/数字都没有的中文正文，先当「不像简历」退回去。
+        adv = thin_resume.advise(sess.get("text") or "", job)
+        return {
+            "ok": False,
+            "code": "RESUME_TOO_THIN",
+            "error": (
+                f"这段正文有 {adv['chars']} 字，但没找到学校、工作或实习经历、技能、奖项、"
+                "数字里的任何一项，看着不像一份简历。补上「学校 / 经历 / 技能」任意两块再来，"
+                "或换一份文件。"
+            ),
+            "chars": adv["chars"],
+            "retryable": True,
+        }
+
     # ---- 用谁的模型：只有两种——访客自己的 key，或本地规则引擎 ----
     # 站长的 .env key 只给命令行（run_eval / review.py）用，网页永不代用：
     # 别人点开网址就花站长的钱，这条路径必须不存在。

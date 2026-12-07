@@ -65,6 +65,28 @@ def _hits(text: str) -> dict[str, bool]:
     return out
 
 
+def cjk_ratio(text: str) -> float:
+    """中文字符占非空白字符的比例（英文简历在中文信号表里必然全灭，不能判成乱码）。"""
+    body = re.sub(r"\s+", "", str(text or ""))
+    if not body:
+        return 0.0
+    cjk = sum(1 for ch in body if "\u4e00" <= ch <= "\u9fff")
+    return cjk / len(body)
+
+
+def no_resume_signal(text: str) -> bool:
+    """够长、但一条简历信号都没有——多半是乱码、小说片段或说明书。
+
+    为什么要单独判：140 个随机汉字也「够长」，直接评下去会走到最后一道结构校验，
+    用户看到的是「这次结果未通过事实与结构校验」，完全不知道原因。先在这里退回去，
+    才说得出「没找到学校 / 经历 / 技能 / 数字」。
+    只对中文正文生效（CJK ≥ 40%）：英文简历在中文信号表里必然全灭，不能因此误判。
+    """
+    if cjk_ratio(text) < 0.4:
+        return False
+    return not any(_hits(text).values())
+
+
 def looks_like_junk(text: str) -> bool:
     """一眼是乱码/占位符（不是「写得太少」）。"""
     body = re.sub(r"[\s\W_]+", "", str(text or ""))

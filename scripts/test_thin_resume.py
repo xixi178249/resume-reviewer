@@ -38,6 +38,9 @@ DRAFT = (
     "技能：Word、PPT\n"
 )
 
+# 140 个随机汉字：字数「够长」，但一条简历信号都没有（评测报告里点名的情形）
+NOISE = "".join(chr(0x4e00 + (i * 37) % 2000) for i in range(140))
+
 # 够正常评分的正文（120 字以上，含数字与经历）
 FULL = (
     "求职意向：产品经理实习生\n"
@@ -263,6 +266,56 @@ class ServerTest(unittest.TestCase):
         self.assertTrue(r["ok"], r.get("error"))
         self.assertNotEqual(r.get("mode"), "advisory")
         self.assertIsInstance(r["score"], int)
+
+
+class NoSignalTest(unittest.TestCase):
+    """够长但不是简历：不许硬评到「结构校验失败」，要说清缺什么。"""
+
+    def test_random_cjk_has_no_signal(self):
+        self.assertTrue(thin_resume.no_resume_signal(NOISE))
+
+    def test_real_resume_has_signal(self):
+        self.assertFalse(thin_resume.no_resume_signal(FULL))
+        self.assertFalse(thin_resume.no_resume_signal(DRAFT))
+
+    def test_english_text_is_not_judged_as_noise(self):
+        # 中文信号表在英文正文上必然全灭；不能因此把英文简历判成乱码
+        en = ("John Smith. Software Engineer with five years at Google. "
+              "Built data systems, led teams, shipped products. ") * 3
+        self.assertFalse(thin_resume.no_resume_signal(en))
+        self.assertLess(thin_resume.cjk_ratio(en), 0.4)
+
+
+class NoSignalServerTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self._old_reports = server.REPORTS
+        server.REPORTS = Path(self.tmp.name)
+        server.SESSIONS.clear()
+
+    def tearDown(self):
+        server.REPORTS = self._old_reports
+        server.SESSIONS.clear()
+        self.tmp.cleanup()
+
+    def _put(self, text):
+        sid = uuid.uuid4().hex
+        server.SESSIONS[sid] = {"text": text, "name": "n.txt", "kind": "pasted-text"}
+        return sid
+
+    def test_long_garbage_gets_thin_error_not_validation_failure(self):
+        sid = self._put(NOISE)
+        r = server._api_review_impl({"session_id": sid, "job": "", "mode": "local"})
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["code"], "RESUME_TOO_THIN")
+        self.assertTrue(r["retryable"])
+        self.assertIn("没找到", r["error"])
+        self.assertNotIn("结构校验", r["error"], "不该让用户看到最后一道校验的报错")
+
+    def test_long_garbage_writes_nothing(self):
+        sid = self._put(NOISE)
+        server._api_review_impl({"session_id": sid, "job": "", "mode": "local"})
+        self.assertEqual([p.name for p in server.REPORTS.iterdir()], [])
 
 
 if __name__ == "__main__":
