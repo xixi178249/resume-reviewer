@@ -314,6 +314,21 @@ class NoSignalTest(unittest.TestCase):
         self.assertLess(thin_resume.cjk_ratio(en), 0.4)
 
 
+class RepeatedResumeTest(unittest.TestCase):
+    """把同一份简历贴两遍、三遍，不许被判成键盘乱码（v2.7.6 线上回归）。"""
+
+    def test_pasted_twice_is_not_junk(self):
+        self.assertFalse(thin_resume.looks_like_junk(FULL + FULL))
+
+    def test_pasted_three_times_is_not_junk(self):
+        self.assertFalse(thin_resume.looks_like_junk(FULL + FULL + FULL))
+        self.assertEqual(thin_resume.classify(FULL * 3), "full")
+
+    def test_mash_with_digits_is_still_junk(self):
+        # 有数字不能成为免判理由
+        self.assertTrue(thin_resume.looks_like_junk("asdf1234" * 20))
+
+
 class NoSignalServerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

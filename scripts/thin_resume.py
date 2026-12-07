@@ -87,24 +87,30 @@ def no_resume_signal(text: str) -> bool:
     return not any(_hits(text).values())
 
 
-def _is_keyboard_mash(body: str) -> bool:
+def _is_keyboard_mash(body: str, text: str = "") -> bool:
     """键盘乱敲（"asdfghjklasdfghjkl…"）：字够长、字符种类极少。
 
     为什么不能只看「同一个字符占一半」：乱敲是**几个键**轮着按，
     每个字符都不到一半，旧规则全放过，于是 140 字的乱码一路走到结构校验，
     用户看到「这次结果未通过事实与结构校验」——等于什么都没说。
+
+    为什么要看 `text` 里的简历信号：字符种类占比会把**重复粘贴同一份简历**误判成乱码
+    （把 800 字简历贴两遍，字数翻倍、字符种类不变，比值直接掉到 0.22 以下）。
+    键盘乱敲不可能出现「教育背景 / 实习经历 / 技能」这些词，所以只要有信号就不算乱敲。
     """
     if len(body) < 20:
         return False
+    # 只看「简历结构词」，不看数字：乱敲里也常夹着 1234，不能因此免判
+    has_signal = bool(text) and any(v for k, v in _hits(text).items() if k != "number")
     # 字符种类占比：正常中文句子 0.5~0.9，键盘乱敲 0.05~0.15
-    if len(set(body)) / len(body) < 0.22:
+    if len(set(body)) / len(body) < 0.22 and not has_signal:
         return True
     # 整串由一段短周期重复而成（"asdfasdfasdf…" / "ababab…"）
     for period in range(1, 13):
         if len(body) < period * 3:
             break
         if body == (body[:period] * (len(body) // period))[: len(body)]:
-            return True
+            return not has_signal
     return False
 
 
@@ -119,7 +125,7 @@ def looks_like_junk(text: str) -> bool:
     # 同一个字符占了一半以上（"1111111111" / "。。。。。")
     if len(body) >= 8 and max(body.count(c) for c in set(body)) / len(body) > 0.5:
         return True
-    if _is_keyboard_mash(body):
+    if _is_keyboard_mash(body, raw):
         return True
     # 中间没有一个空格/换行的长串纯拉丁字母：真人写英文简历不会连成 40 个字母
     has_cjk = any("\u4e00" <= ch <= "\u9fff" for ch in body)
