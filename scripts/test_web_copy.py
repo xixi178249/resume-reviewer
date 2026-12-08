@@ -610,5 +610,21 @@ class ChangelogShipsInImageTest(unittest.TestCase):
                       f"VERSION 是 {current}，但 /changelog 上找不到它：发版时忘了写 docs/CHANGELOG-v{current}.md")
 
 
+class KeepaliveCopyTest(unittest.TestCase):
+    """页脚说「已配保活」就必须真有保活文件，否则就是拿文案糊弄人。"""
+
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def test_home_cold_note_matches_reality(self):
+        page = (self.ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("保活", page, "首页页脚应说明已配保活（否则「唤醒约 1 分钟」还是纯坏消息）")
+        self.assertNotIn("之后很快", page, "「之后很快」是没保活时的说法，配了保活就改写实情")
+        wf = self.ROOT / ".github" / "workflows" / "keepalive.yml"
+        self.assertTrue(wf.exists(), "页脚说配了保活，但 .github/workflows/keepalive.yml 不存在")
+        text = wf.read_text(encoding="utf-8")
+        self.assertIn("*/10 * * * *", text, "保活间隔必须是 10 分钟（Render 休眠门槛 15 分钟）")
+        self.assertIn("/api/health", text, "保活要打 /api/health")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
