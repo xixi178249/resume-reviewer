@@ -568,5 +568,41 @@ class NotFoundPageTest(unittest.TestCase):
         self.assertIn("旧链接", page)
 
 
+class ChangelogShipsInImageTest(unittest.TestCase):
+    """线上 /changelog 停在 v2.7.4 的根因是镜像里没有 docs/。
+
+    页面加载器按**文件名**取版本号，文件不在镜像里就只剩写死的 _FALLBACK，
+    于是每发一版都得手工改代码 —— 外部评测连着两次撞上同一个「更新日志滞后」。
+    这里钉两件事：镜像必须带上 CHANGELOG 文件；_FALLBACK 不能和 docs/ 漂开。
+    """
+
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def test_dockerignore_keeps_changelog_files(self):
+        text = (self.ROOT / ".dockerignore").read_text(encoding="utf-8")
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        # Docker 取最后一条匹配：否定规则必须排在 `docs/` 与 `*.md` 之后
+        last_docs = max(i for i, ln in enumerate(lines) if ln == "docs/")
+        last_glob = max(i for i, ln in enumerate(lines) if ln == "*.md")
+        for rule in ("!docs/", "!docs/CHANGELOG-*.md"):
+            self.assertIn(rule, lines, f".dockerignore 少了 {rule}，镜像里就没有更新日志，线上只能读 _FALLBACK")
+            self.assertGreater(lines.index(rule), last_docs, f"{rule} 必须写在 docs/ 之后（Docker 取最后一条匹配）")
+            self.assertGreater(lines.index(rule), last_glob, f"{rule} 必须写在 *.md 之后")
+
+    def test_every_fallback_version_has_a_real_file(self):
+        for ver in info_pages._FALLBACK:
+            path = self.ROOT / "docs" / f"CHANGELOG-{ver}.md"
+            self.assertTrue(path.exists(), f"_FALLBACK 里有 {ver}，但 docs/CHANGELOG-{ver}.md 不存在（会漂开）")
+
+    def test_current_version_is_listed_after_release(self):
+        """发新版必须能被页面列出来：当前版本要么有 CHANGELOG 文件，要么在 _FALLBACK 里。"""
+        current = (self.ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        files = {re.search(r"v(\d+(?:\.\d+)+)", p.name).group(1)
+                 for p in (self.ROOT / "docs").glob("CHANGELOG-v*.md")}
+        fallback = {v.lstrip("v") for v in info_pages._FALLBACK}
+        self.assertIn(current, files | fallback,
+                      f"VERSION 是 {current}，但 /changelog 上找不到它：发版时忘了写 docs/CHANGELOG-v{current}.md")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

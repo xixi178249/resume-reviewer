@@ -14,3 +14,12 @@ samples/raw/
 docs/
 *.md
 !README.md
+
+# 但 docs/ 里有两个文件必须在镜像里：
+#   1) docs/CHANGELOG-v*.md —— /changelog 页直接读这些文件（v2.8.0 起）。以前只读页面里
+#      写死的 _FALLBACK，线上永远停在 v2.7.4 —— 外部评测 2026-12-08 第二次撞上同一个问题。
+#   2) docs/评分规则.md —— /rules 页的正本；缺了只能退化成「用 rubric.yaml 现场生成」。
+# 否定规则必须写在 `docs/` 之后（Docker 取最后一条匹配），且先放行目录再放行文件。
+!docs/
+!docs/CHANGELOG-*.md
+!docs/评分规则.md
