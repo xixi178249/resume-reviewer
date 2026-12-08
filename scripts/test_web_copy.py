@@ -589,6 +589,12 @@ class ChangelogShipsInImageTest(unittest.TestCase):
             self.assertGreater(lines.index(rule), last_docs, f"{rule} 必须写在 docs/ 之后（Docker 取最后一条匹配）")
             self.assertGreater(lines.index(rule), last_glob, f"{rule} 必须写在 *.md 之后")
 
+    def test_dockerfile_copies_docs(self):
+        """Dockerfile 是逐个目录 COPY 的，.dockerignore 放行不等于进镜像。"""
+        text = (self.ROOT / "Dockerfile").read_text(encoding="utf-8")
+        self.assertRegex(text, r"(?m)^\s*COPY\s+docs\s+\./docs\s*$",
+                         "Dockerfile 没有 COPY docs —— /changelog 与 /rules 会退化成写死的兜底")
+
     def test_every_fallback_version_has_a_real_file(self):
         for ver in info_pages._FALLBACK:
             path = self.ROOT / "docs" / f"CHANGELOG-{ver}.md"
