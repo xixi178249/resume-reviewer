@@ -1151,7 +1151,9 @@ function apiError(r){
   // key/地址类错误要指到输入框，不能只说"失败了"
   const fix = code.startsWith('LLM_') && code !== 'LLM_ERROR'
     ? '\n（问题出在上面那个 API Key / 接口地址上，改完直接重试；也可以清空 key 用规则引擎先看结果）'
-    : '';
+    : code === 'RESUME_TOO_LONG'
+      ? '\n（不用重新上传：在上面正文里删掉与岗位无关的经历，压到 5 页以内再点评审）'
+      : '';
   return new Error((r.error || `请求失败（HTTP ${r.status || '未知'}）`) + (more ? '\n' + more : '') + fix);
 }
 

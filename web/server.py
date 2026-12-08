@@ -777,6 +777,29 @@ def _api_review_impl(payload: dict, _emit_stage=None) -> dict:
     if not sess:
         return {"ok": False, "error": "会话已过期，请重新上传简历"}
 
+    # ---- 正文过长：前置拒绝（v2.8）----
+    # 5500 字按 900 字/页算已经 6 页，而 schema 里 estimated_pages 的 maximum 是 5。
+    # 旧行为是「跑完整轮评审（走模型还要真花钱）才在门禁里报 6 > 5」，
+    # 用户白等一轮，还以为是系统坏了。所以这里在评之前就拦住，并告诉他怎么改。
+    lim = rubric.limits()
+    pages_chars = int(rubric.num("format.pages_chars"))
+    body_chars = len((sess.get("text") or "").strip())
+    if body_chars > lim["max_chars"]:
+        pages = (body_chars + pages_chars - 1) // pages_chars
+        return {
+            "ok": False,
+            "code": "RESUME_TOO_LONG",
+            "error": (
+                f"正文 {body_chars} 字，约 {pages} 页，超过 {lim['max_pages']} 页上限"
+                f"（约 {lim['max_chars']} 字）。招聘方一般只看前两页："
+                "删掉与岗位无关的经历，或拆成「主简历 + 项目附录」两份分别评。"
+            ),
+            "chars": body_chars,
+            "max_chars": lim["max_chars"],
+            "max_pages": lim["max_pages"],
+            "retryable": True,
+        }
+
     # ---- 低信息简历：不评分，先补信息（v2.4 D4）----
     # 放在「用谁的模型」之前：正文本来就不够，先别让用户为一次注定打不准的
     # 评审填 key、也别花他的钱。这里 return 的分支全都不写 reports/，
@@ -1928,6 +1951,8 @@ class Handler(BaseHTTPRequestHandler):
                 # 字数门槛：页面预检与提示语都从这里取，避免
                 # 「页面说要 80 字、规则页写 40」这种自相矛盾。
                 "thin": rubric.thin(),
+                # 正文长度上限：页面预检、接口报错文案、门禁的页数上限同一个源
+                "limits": rubric.limits(),
                 # 行业下拉的选项由配置生成：页面不写死行业名，加了新行业只需改 yaml。
                 "industries": [
                     {"key": k, "label": lb, "emphasis": em}
@@ -1972,8 +1997,14 @@ class Handler(BaseHTTPRequestHandler):
 
             q = parse_qs(urlparse(self.path).query)
             self._json(api_report((q.get("id") or [""])[0]))
-        else:
+        elif route.startswith("/api/"):
+            # 接口走 JSON：调用方是脚本，给 HTML 反而没法解析
             self._json({"ok": False, "error": "not found"}, 404)
+        else:
+            # 页面走人看的 404：附错地址的人多半是投简历的人，不能甩他一行 JSON。
+            # 传入原始 self.path（含查询串），页内会做转义。
+            self._send(404, info_pages.render_not_found(self.path).encode("utf-8"),
+                       "text/html; charset=utf-8")
 
     def _download(self) -> None:
         """按 review_id 下载它自己的报告，客户端不能传任意文件路径。"""

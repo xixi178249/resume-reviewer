@@ -67,6 +67,8 @@ SUITES: list[tuple[str, list[str], str]] = [
      "规则透明化：分数段不跨 verdict 阈值、band_for 边界、docs/评分规则.md 与配置逐字节一致"),
     ("thin", ["scripts/test_thin_resume.py"],
      "低信息简历：垃圾/太短/建议/正常四档、建议模式不给分、不为注定打不准的分要 key"),
+    ("limits", ["scripts/test_limits.py"],
+     "长度上限与新增行业：超 5 页就地拦住不跑评审、AI 产品行业四处同步（配置/prompt/schema/规则页）"),
     ("web-copy", ["scripts/test_web_copy.py"],
      "页面口径：门槛/时长/版本/部署方式与配置一致、.json 可下载、唤醒有提示"),
     ("ats", ["scripts/test_ats_platform.py"],

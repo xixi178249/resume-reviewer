@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""`GET /privacy` 与 `GET /changelog` 两页，外加全站版本标签的唯一来源。
+"""`GET /privacy`、`GET /changelog` 与 404 页，外加全站版本标签/反馈入口的唯一来源。
 
 为什么单独一个模块：
-    server.py 已经两千行，两页静态文档再塞进去只会更难查。这里只管
+    server.py 已经两千行，几页静态文档再塞进去只会更难查。这里只管
     「读 VERSION / 读 rubric / 读 docs/CHANGELOG」→ 拼一页 HTML，不碰请求状态，
     便于 test_web_copy 直接调用断言。
 
@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import html
+import os
 import re
 import sys
 from pathlib import Path
@@ -30,7 +31,23 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 DOCS = ROOT / "docs"
 FEEDBACK_URL = "https://github.com/xixi178249/resume-reviewer/issues"
-COLD_NOTE = "在线版首次打开约 1 分钟（免费实例冷启动），之后就快了。"
+COLD_NOTE = (
+    "在线版跑在免费实例上：闲置时会休眠，唤醒约 1 分钟（我们已配每 10 分钟的保活，"
+    "多数时候是热的）。本机跑没有这一步。"
+)
+
+# 反馈邮箱不写进代码：仓库是公开的，写死一个真实地址等于把它公开；而且同一份
+# 页面既跑本机也跑公网，联系方式该由部署方决定。部署时设 `CONTACT_EMAIL` 即可，
+# 没设就只留 GitHub Issues 一个入口（页面上不会出现空着的「邮箱：」）。
+EMAIL_ENV = "CONTACT_EMAIL"
+# 只认 local@domain.tld：一个 @、两边非空、域名里带点，且不留空白与引号/尖括号
+# （地址要进 href，宁可当没配置，也不要把半截地址画到页面上）。
+_EMAIL_RE = re.compile(r'^[^@\s<>"\']+@[^@\s<>"\']+\.[^@\s<>"\']+$')
+
+# 更新日志列几版：v2.7.5 / v2.7.6 / v2.7.7 各自成文件后，只取三版会把 v2.7.4
+# 挤没，「刚发的一版」和「上一版」就看不全了。七版正好覆盖 v2.7.2 起的一串
+# （v2.8.0 进来后 v2.7.2 退到第 7 位，测试要求它仍可见——它是「能回退看一版」的下限）。
+CHANGELOG_LIMIT = 7
 
 _css = """
 :root{--fg:#1f2328;--muted:#5b6470;--line:#e3e6ea;--bg:#fff;--soft:#f6f7f9;--accent:#0b63c5}
@@ -48,6 +65,12 @@ li{margin:5px 0}
 code{background:#eef0f3;border-radius:4px;padding:1px 5px;font-size:13px;
   font-family:ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 a{color:var(--accent)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 4px}
+.btn{display:inline-block;padding:9px 18px;border-radius:8px;text-decoration:none;
+  font-weight:600;font-size:14.5px;background:var(--accent);color:#fff}
+.btn.alt{background:#eef1f5;color:var(--fg);border:1px solid var(--line)}
+.nf{display:inline-block;margin-right:10px;font-size:40px;font-weight:800;
+  line-height:1.1;color:var(--accent);vertical-align:-4px}
 .top{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);
   padding-bottom:14px;margin-bottom:18px;border-bottom:1px solid var(--line)}
 .top a{text-decoration:none}
@@ -110,13 +133,41 @@ def _nav(active: str = "") -> str:
     return f'<nav class="top">{links}</nav>'
 
 
+def feedback_email() -> str:
+    """返回可用的反馈邮箱；没配置、或不像一个邮箱时返回空串。
+
+    为什么读环境变量：真实邮箱写进仓库就等于公开，而且本机版与公网版的联系
+    方式本来就该分开配。为什么校验这么死：地址会直接进 `mailto:` 的 href，
+    页面上出现一个点不动的邮箱，比没有邮箱更糟——所以只认 `local@domain.tld`
+    （一个 @、两边非空、域名带点），其余一律当没配置。
+    """
+    raw = (os.environ.get(EMAIL_ENV) or "").strip()
+    return raw if _EMAIL_RE.match(raw) else ""
+
+
+def feedback_links(joiner: str = "　") -> str:
+    """返回反馈区的 HTML 片段：GitHub Issues 永远在，邮箱配了才多个 mailto。
+
+    页脚与 404 页共用这一处，免得两边各写一遍「有没有邮箱」的判断；没配邮箱
+    时就只返回 Issues 一个链接，不留「反馈邮箱：」这种空位。
+    """
+    links = [
+        f'<a href="{FEEDBACK_URL}" target="_blank" rel="noopener">'
+        "发现问题 / 提建议（GitHub Issues）</a>"
+    ]
+    mail = feedback_email()
+    if mail:
+        escaped = html.escape(mail)
+        links.append(f'<a href="mailto:{escaped}">邮箱反馈（{escaped}）</a>')
+    return joiner.join(links)
+
+
 def _footer(label: str) -> str:
     return (
         "<footer>"
         f'<div style="font-variant-numeric:tabular-nums">{html.escape(label)}</div>'
         f'<div class="cold">{html.escape(COLD_NOTE)}</div>'
-        f'<div><a href="{FEEDBACK_URL}" target="_blank" rel="noopener">发现问题 / 提建议（GitHub Issues）</a>'
-        "　报告里说错的，直接告诉我。</div>"
+        f"<div>{feedback_links()}　报告里说错的，直接告诉我。</div>"
         "</footer>"
     )
 
@@ -218,12 +269,21 @@ _FALLBACK = {
 
 
 def _parse_changelog(text: str) -> dict | None:
-    """从 CHANGELOG md 里取标题、一句话与 `###` 小节的条目标题。"""
+    """从 CHANGELOG md 里取标题、一句话与 `###` 小节的条目标题。
+
+    有的版本（v2.7.4 与 v2.7.5+ 那几段）只分了 `##` 大节、没有 `###` 条目：
+    这时候退回用大节名当提纲，页面才不至于只剩一行标题、下面全空。
+    """
     title = ""
     summary = ""
     bullets: list[str] = []
+    sections: list[list[str]] = []          # [小节名, 首句]
+    in_code = False
     for line in text.splitlines():
         line = line.rstrip()
+        if line.startswith("```"):
+            in_code = not in_code
+            continue
         if not title:
             m = re.match(r"^#\s+v[\d.]+\s*[：:]\s*(.+)$", line)
             if m:
@@ -237,8 +297,20 @@ def _parse_changelog(text: str) -> dict | None:
         m = re.match(r"^#{3,4}\s+(?:\d+[.、]\s*)?(.+)$", line)
         if m:
             bullets.append(m.group(1).strip())
+            continue
+        m = re.match(r"^##\s+(.+)$", line)
+        if m:
+            sections.append([m.group(1).strip(), ""])
+            continue
+        # 只取每个大节的第一句正文，凑成「小节名：这句话」——比只列「根因 / 改法」有用
+        if sections and not sections[-1][1] and not in_code:
+            body = re.sub(r"^\s*(?:[-*]\s+|\d+[.、]\s+|>\s*)", "", line)
+            if body and not body.startswith(("|", "!", "<", "#")):
+                sections[-1][1] = re.sub(r"[*`]", "", body).strip()[:80]
     if not title:
         return None
+    if not bullets:
+        bullets = [f"{name}：{lead}" if lead else name for name, lead in sections]
     return {"title": title, "summary": summary, "bullets": bullets[:6]}
 
 
@@ -246,7 +318,7 @@ def _version_tuple(text: str) -> tuple:
     return tuple(int(x) for x in re.findall(r"\d+", text))
 
 
-def _load_versions(limit: int = 3) -> list[tuple[str, dict]]:
+def _load_versions(limit: int = CHANGELOG_LIMIT) -> list[tuple[str, dict]]:
     found: dict[str, dict] = {}
     try:
         files = sorted(DOCS.glob("CHANGELOG-v*.md"))
@@ -284,15 +356,17 @@ def render_changelog(label: str = "") -> str:
         if bullets:
             bullets = f"<ul>{bullets}</ul>"
         summary = data.get("summary") or ""
+        summary_html = f'<p class="sum">{_inline(summary)}</p>' if summary else ""
         entries.append(
             '<section class="entry">'
             f'<h3><span class="ver">{html.escape(version)}</span>{_inline(data.get("title") or "")}</h3>'
-            f'<p class="sum">{_inline(summary)}</p>'
+            f"{summary_html}"
             f"{bullets}</section>"
         )
     body = (
         "<h1>更新日志</h1>"
-        '<p class="lead">只列最近三版；完整历史见仓库 <code>docs/CHANGELOG-*.md</code>。</p>'
+        f'<p class="lead">按版本倒序，最多列 {CHANGELOG_LIMIT} 版；'
+        "完整历史见仓库 <code>docs/CHANGELOG-*.md</code>。</p>"
         + "".join(entries)
     )
     return shell("更新日志", body, active="/changelog", label=label)
@@ -300,6 +374,37 @@ def render_changelog(label: str = "") -> str:
 
 def render_privacy(label: str = "") -> str:
     return shell("隐私与数据", PRIVACY_BODY, active="/privacy", label=label)
+
+
+def render_not_found(label: str = "") -> str:
+    """404 页：进出都得有路，而且写给投简历的人看，不写「后端」这类词。
+
+    `label` 是用户实际请求的路径（如 `/foo?x=1`）：原样回显但必须转义——
+    它是页面里唯一来自地址栏的内容。空串时不显示这一行。
+    """
+    path = (label or "").strip()
+    asked = ""
+    if path:
+        asked = f'<p>你访问的是 <code>{html.escape(path)}</code>。</p>'
+    body = (
+        '<h1><span class="nf">404</span>这个地址没有页面</h1>'
+        '<p class="lead">这个地址可能写错了，也可能是一条旧链接——'
+        "站点改过路径，老的收藏夹就会落到这里。</p>"
+        + asked
+        + '<div class="acts">'
+        '<a class="btn" href="/">回首页</a>'
+        '<a class="btn alt" href="/chat">去改稿工作台</a>'
+        "</div>"
+        "<h2>两个入口都能重新开始</h2>"
+        "<ul>"
+        '<li><a href="/">首页</a>：上传或粘贴一份简历，选「基础评测」通常 1~5 秒出分。</li>'
+        '<li><a href="/chat">改稿工作台</a>：边改边看，改完当场复评。</li>'
+        "</ul>"
+        "<h2>告诉我这个链接坏了</h2>"
+        f"<p>{feedback_links()}</p>"
+        "<p>写明你是在哪里点到这个地址的，我直接修。</p>"
+    )
+    return shell("页面不存在", body)
 
 
 if __name__ == "__main__":  # 手工看一眼排版用

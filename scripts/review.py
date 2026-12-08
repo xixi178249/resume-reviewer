@@ -69,8 +69,9 @@ def is_truncation(original: str, rewritten: str) -> bool:
 def select_rewrites(doc: dict, resume: str = "") -> tuple[list[dict], int]:
     """挑出可以放进"改写建议"区的条目。
 
-    两类一律撤下：①改写里出现原文没有的数字（本产品最重要的红线）；
-    ②改写只是原句的截断（删事实）。
+    三类一律撤下：①改写里出现原文没有的数字（本产品最重要的红线）；
+    ②改写读不通（残句、拼接痕迹 —— v2.7.7 评测里「负责会员体系日常运营，搭建」那种）；
+    ③改写只是原句的截断（删事实）。
     返回 (可展示的前 3 条, 被撤下的条数)。
     注意：超出 3 条的"多余改写"不算被撤下，不能写进报告，否则等于诬告模型。
     """
@@ -82,6 +83,10 @@ def select_rewrites(doc: dict, resume: str = "") -> tuple[list[dict], int]:
             if not (check_output.numbers_in(r.get("rewritten", ""))
                     - check_output.numbers_in(resume))
         ]
+    # 残句不能靠「后面还有一道检查」兜底：render 是最后一个出口，这里就拦住，
+    # 复制区、建议区、撤下条数三处才不会各说各话。
+    pool = [r for r in pool
+            if check_output.rewrite_is_complete(r.get("rewritten", ""))[0]]
     pool = [r for r in pool if not is_truncation(r.get("original", ""), r.get("rewritten", ""))]
     return pool[:3], len(all_rw) - len(pool)
 
@@ -115,7 +120,10 @@ def paste_lines(doc: dict, resume: str = "", rewrites: list[dict] | None = None)
     """把可安全直接复制的改写拼成"按原简历顺序"的段落。"""
     if rewrites is None:
         rewrites, _ = select_rewrites(doc, resume)
-    rewrites = copyable_rewrites(rewrites)
+    # 复制区是用户会一键粘回简历的地方，残句在这里的代价最大：再过一遍完整性校验，
+    # 就算调用方（老代码、外部写入的 doc）跳过了 select_rewrites，也漏不进来。
+    rewrites = [r for r in copyable_rewrites(rewrites)
+                if check_output.rewrite_is_complete(r.get("rewritten", ""))[0]]
     if not rewrites:
         return []
 
@@ -735,7 +743,7 @@ def render(
             L.append("")
 
     if dropped:
-        L.append(f"> 另有 {dropped} 条改写因新增数字、把原句截短或事实未经确认，已从正式建议中撤下。")
+        L.append(f"> 另有 {dropped} 条改写因新增数字、把原句截短、读不通或事实未经确认，已从正式建议中撤下。")
         L.append("")
 
     block = paste_lines(doc, resume, rewrites)
@@ -749,9 +757,9 @@ def render(
         # 这行话要跟着数据说：本项目的规则引擎已经不产占位符了，
         # 再写「含待补占位符的没放进来」会让人以为还有东西没修完。
         if any(_has_placeholder(r.get("rewritten")) for r in (doc.get("rewrites") or [])):
-            note = "需确认事实、含待补占位符或只截取了原句一部分的条目没有放进来。"
+            note = "需确认事实、含待补占位符、只截取了原句一部分或读不通的条目没有放进来。"
         else:
-            note = "需确认事实或只截取了原句一部分的条目没有放进来。"
+            note = "需确认事实、只截取了原句一部分或读不通的条目没有放进来。"
         L.append(f"> 这里只是可安全直接复制的改写片段，不是完整简历。{note}")
         L.append("")
 

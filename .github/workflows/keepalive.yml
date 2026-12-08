@@ -1,0 +1,54 @@
+name: keepalive（云实例保活）
+
+# 为什么需要这个：Render 免费实例闲置约 15 分钟就休眠，下一个访客要等 30~60 秒
+# 冷启动才看见首页（外部评测 2026-12-06 / 2026-12-08 两次都撞上，只看到一句
+# 「正在唤醒服务」）。这里每 10 分钟打一次 /api/health，让它一直醒着。
+#
+# 成本：Render 免费额度是每月 750 实例小时，单实例跑满 30 天 = 744 小时，
+# 刚好在额度内；10 分钟一次是「略小于 15 分钟休眠门槛」的最小代价。
+# 想关掉它就删掉这个文件，或把 cron 注释掉。
+#
+# 这个 job 不碰代码、不跑测试，失败也不影响 CI 的 test / deploy job。
+on:
+  schedule:
+    # UTC。改成每 10 分钟一次（GitHub 的定时任务不允许比 5 分钟更密）
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+# 同一时间只跑一个，避免手动触发与定时撞在一起
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    name: 打一次 /api/health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 保活
+        env:
+          # 想换域名就改这里（或改成仓库变量 SITE_URL）
+          SITE_URL: ${{ vars.SITE_URL || 'https://resume-reviewer-x3pf.onrender.com' }}
+        run: |
+          set -u
+          url="${SITE_URL%/}/api/health"
+          echo "GET $url"
+          # 最多试 3 次：免费实例刚从休眠里起来时，第一个请求会一直挂着直到冷启动完成，
+          # 单次超时给足 90 秒；前两次失败不算失败，第三次还不行才报红。
+          for attempt in 1 2 3; do
+            body="$(curl -sS --max-time 90 -w '\n%{http_code}' "$url" || true)"
+            code="$(printf '%s' "$body" | tail -n1)"
+            json="$(printf '%s' "$body" | sed '$d')"
+            echo "第 $attempt 次：HTTP $code"
+            if [ "$code" = "200" ]; then
+              echo "$json" | head -c 400
+              echo
+              # 只做「醒着」判断，不校验版本号：版本落后是部署的事，不该让保活 job 变红
+              echo "OK：实例是醒着的"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::连续 3 次没拿到 200，实例可能休眠失败或服务挂了；去 Render 控制台看一眼。"
+          exit 1

@@ -143,6 +143,26 @@ def probe_health(card: Card, base: str, ctx: dict) -> None:
              "PASS" if len(d.get("industries") or []) >= 10 else "FAIL",
              f"取到 {len(d.get('industries') or [])} 个行业档案，首项={(d.get('industries') or [{}])[0].get('label')}")
 
+    # v2.8：清单第 6 条——投 AI 产品岗的人在行业下拉里找不到自己
+    keys = [i.get("key") for i in (d.get("industries") or [])]
+    card.add("F1.3", "服务可用", "行业里有「AI 产品/大模型应用」",
+             "PASS" if "ai_product" in keys else "FAIL",
+             f"行业键：{'、'.join(k for k in keys if k)}")
+
+    # v2.8：清单第 5 条——超长正文要能事前拦住，上限必须由后端给出（前端不写死）
+    lim = d.get("limits") or {}
+    card.add("F1.4", "服务可用", "健康检查给出正文长度上限",
+             "PASS" if lim.get("max_chars") else "FAIL",
+             f"max_pages={lim.get('max_pages')} max_chars={lim.get('max_chars')}")
+
+    # v2.8：清单第 3 条——附错地址不能看到一行 JSON
+    code, raw404, _j = get(base, "/no-such-page")
+    low = (raw404 or b"").decode("utf-8", "replace").lower()
+    is_html = "<html" in low or "<!doctype" in low
+    card.add("F1.5", "服务可用", "错误页面地址给人看的 404",
+             "PASS" if code == 404 and is_html else "FAIL",
+             f"HTTP {code}，返回{'HTML' if is_html else '非 HTML'}，{len(raw404 or b'')} 字节")
+
 
 def probe_main_chain(card: Card, base: str, ctx: dict) -> None:
     code, d = post(base, "/api/extract", {"text": GOOD})

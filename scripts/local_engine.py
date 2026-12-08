@@ -567,6 +567,18 @@ _SCAFFOLD_HEAD = re.compile(
 _SKIP_LINE_HEAD = re.compile(r"^(?:技术栈|技术选型|开发环境|环境|技能|工具链)\s*[:：]")
 
 
+# 一句长句断成两句时，两边都至少要有 8 个字（canon 后）。按逗号切、按结果句切都
+# 卡这条线：切出来的某一半短于 8 字，基本就是「…日常运营，搭建」这种半截话
+# （v2.7.7 评测里第 1 条残句就是这么来的）。切不出合格的两半，这一行干脆不产改写。
+_MIN_SPLIT_CHARS = 8
+
+
+def _split_ok(left: str, right: str) -> bool:
+    """切开后的两半是不是都够长、都还站得住（两边都不能是残句）。"""
+    return (len(co.canon(left)) >= _MIN_SPLIT_CHARS
+            and len(co.canon(right)) >= _MIN_SPLIT_CHARS)
+
+
 def _split_clauses(body: str) -> list[str]:
     """按逗号/分号切分句（不切顿号：技能清单里的「Java、Go」得算一块）。"""
     return [c.strip() for c in _CLAUSE_SPLIT.split(body) if c.strip()]
@@ -667,10 +679,12 @@ def _rewrite_options(head: str, body: str, label: str,
         if co.RESULT_SIGNAL.search(body) and len(tight) >= 2:
             res_i = next((i for i, c in enumerate(tight)
                           if i > 0 and co.RESULT_SIGNAL.search(c)), 0)
-            opts.append((1, True,
-                         head + "，".join(tight[:res_i]) + "。" + "，".join(tight[res_i:]) + "。",
-                         "「把 X 从 A 降到 B」是聊天口气；去掉「把」，结果单独成句，"
-                         "事实一个字没改，扫读时一眼落在数字上", False))
+            left, right = "，".join(tight[:res_i]), "，".join(tight[res_i:])
+            if _split_ok(left, right):
+                opts.append((1, True,
+                             head + left + "。" + right + "。",
+                             "「把 X 从 A 降到 B」是聊天口气；去掉「把」，结果单独成句，"
+                             "事实一个字没改，扫读时一眼落在数字上", False))
         opts.append((2, True, head + "，".join(tight) + "。",
                      "去掉口语化的「把/将」，句子更紧凑；动作、数字都照抄原文", False))
 
@@ -687,15 +701,16 @@ def _rewrite_options(head: str, body: str, label: str,
                      False))
 
     # 5. 结果单独成句：初筛是扫读，结果和动作挤在一行会被跳过去（只动标点，排在后面）
+    #    切点只认「两边都够长」的那种；切出来一边是半截，就不给这个改法。
     res = next((i for i, c in enumerate(cl) if i > 0 and co.RESULT_SIGNAL.search(c)), None)
-    if res is not None:
+    if res is not None and _split_ok("，".join(cl[:res]), "，".join(cl[res:])):
         opts.append((5, force_real,
                      head + "，".join(cl[:res]) + "。" + "，".join(cl[res:]) + "。",
                      "把结果分句单独成句，扫读第一眼就落在结果上；字一个没改，只改了断句",
                      False))
 
     # 6. 长句断成两句：一句话里塞了两件事，谁也压不住谁（只动标点，排在后面）
-    if res is None and len(cl) >= 2:
+    if res is None and len(cl) >= 2 and _split_ok(cl[0], "，".join(cl[1:])):
         opts.append((6, force_real, head + cl[0] + "。" + "，".join(cl[1:]) + "。",
                      "一句话里塞了两件事，断成两句，各说一件事；字一个没改", False))
 
@@ -703,7 +718,9 @@ def _rewrite_options(head: str, body: str, label: str,
     if not opts:
         opts.append((7, force_real, head + body + "。",
                      "原句已经是完整句，只补了句号；缺的事实都在下面的追问里", False))
-    return opts
+    # 最后一道闸：切点不好、读不通的改法一条都不返回。宁可这一行不给改写，
+    # 也不给一条「看着像句子、其实半截」的东西（评测第 2 条要的就是这个）。
+    return [o for o in opts if co.rewrite_is_complete(o[2])[0]]
 
 
 def _questions(line: str, body: str, section: str) -> list[str]:
@@ -759,7 +776,11 @@ def _rewrites(text: str, ctx: dict) -> list[dict]:
             return
         seen.add(key)
         opts = _rewrite_options(head, body, _project_label(lines, line), dropped)
+        if not opts:
+            return                           # 这句怎么切都切不出完整句子：宁可少一条改写
         rank, real, sentence, why, confirm = next((o for o in opts if o[1]), opts[0])
+        if not co.rewrite_is_complete(sentence)[0]:
+            return                           # 双保险：产出的句子再过一遍完整性校验
         item = {
             "section": section,
             "original": line,

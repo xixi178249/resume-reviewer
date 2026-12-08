@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import unittest
@@ -410,6 +411,161 @@ class FormatBadgeConsistencyTest(unittest.TestCase):
                                  "visual_level": {"known": False, "checks": []}}}
         self.assertEqual(review_mod._format_badge(doc["format_review"]), "格式未评（需要页面图）")
         self.assertFalse(server._format_known(doc))
+
+
+class ChangelogSplitTest(unittest.TestCase):
+    """A：v2.7.5 / v2.7.6 / v2.7.7 必须各自成一份文件，页面才读得到。
+
+    之前这三版是「再补一个」追加在 `CHANGELOG-v2.7.4.md` 里的，而页面按
+    **文件名里的版本号**排序取最近几版，于是新发的三版一条都看不到——
+    外部评测点名的就是这条。
+    """
+
+    VERSIONS = ("2.7.4", "2.7.5", "2.7.6", "2.7.7")
+
+    def _text(self, ver: str) -> str:
+        path = ROOT / "docs" / f"CHANGELOG-v{ver}.md"
+        self.assertTrue(path.exists(), f"缺 docs/CHANGELOG-v{ver}.md")
+        return path.read_text(encoding="utf-8")
+
+    def test_each_version_has_its_own_file(self):
+        for ver in self.VERSIONS:
+            self.assertGreater(len(self._text(ver).strip()), 200,
+                               f"v{ver} 的 changelog 太短，像是搬漏了")
+
+    def test_one_level1_heading_naming_its_own_version(self):
+        # 防「搬错文件」：一级标题里的版本号必须与文件名完全一致，且只有这一版
+        for ver in self.VERSIONS:
+            heads = [ln for ln in self._text(ver).splitlines() if ln.startswith("# ")]
+            self.assertEqual(len(heads), 1, f"v{ver} 只该有一个一级标题，实际 {heads!r}")
+            self.assertEqual(re.findall(r"v(\d+(?:\.\d+)+)", heads[0]), [ver],
+                             f"v{ver} 的标题写成了 {heads[0]!r}，与文件名不一致")
+
+    def test_moved_sections_are_not_left_behind(self):
+        src = (ROOT / "docs" / "CHANGELOG-v2.7.4.md").read_text(encoding="utf-8")
+        for stale in ("# 补一个 v2.7.5", "再补一个 v2.7.6", "再补 v2.7.7"):
+            self.assertNotIn(stale, src, f"v2.7.4 里还留着「{stale}」，同一版就写了两处")
+        for ver in ("2.7.5", "2.7.6", "2.7.7"):
+            self.assertNotIn(f"# v{ver}", src, f"v{ver} 的正文不该再留在 v2.7.4 的文件里")
+
+
+class ChangelogPageVersionsTest(unittest.TestCase):
+    """D：页面真把 v2.7.5 / v2.7.6 / v2.7.7 列出来了，而且不是「只有标题」。"""
+
+    def test_recent_versions_are_all_listed(self):
+        page = info_pages.render_changelog()
+        versions = re.findall(r'class="ver">([^<]+)<', page)
+        for ver in ("v2.7.5", "v2.7.6", "v2.7.7", "v2.7.4"):
+            self.assertIn(ver, versions, f"更新日志里看不到 {ver}")
+        self.assertEqual(versions, sorted(versions, key=info_pages._version_tuple, reverse=True),
+                         "最新的版本要排在最上面，别按文件名原序")
+
+    def test_lead_line_matches_what_is_rendered(self):
+        page = info_pages.render_changelog()
+        self.assertIn(f"最多列 {info_pages.CHANGELOG_LIMIT} 版", page,
+                      "页头写的版数要与 _load_versions 的 limit 同源，别再写死数字")
+        self.assertNotIn("只列最近三版", page, "现在列的不止三版，文案不许还说三版")
+        self.assertEqual(page.count('class="entry"'), info_pages.CHANGELOG_LIMIT)
+
+    def test_no_entry_is_title_only(self):
+        # 三版新 changelog 只有 `##` 大节、没有 `###` 条目，页面不能只剩一行标题
+        page = info_pages.render_changelog()
+        for section in page.split('<section class="entry">')[1:]:
+            section = section.split("</section>")[0]
+            self.assertTrue("<ul>" in section or 'class="sum"' in section,
+                            f"条目只有标题、下面空着：{section[:80]}")
+
+
+class FeedbackEmailTest(unittest.TestCase):
+    """B：反馈邮箱只能来自环境变量 `CONTACT_EMAIL`，且必须是完整地址。
+
+    仓库里不许出现真实邮箱（要公开），所以没配置时页面上什么邮箱都不能有；
+    配置了就必须能点到；配了一个残地址则当没配——半截地址点不动，比没有更糟。
+    """
+
+    LEGAL = "feedback@example.com"
+
+    def setUp(self):
+        self._saved = os.environ.pop(info_pages.EMAIL_ENV, None)
+
+    def tearDown(self):
+        os.environ.pop(info_pages.EMAIL_ENV, None)
+        if self._saved is not None:
+            os.environ[info_pages.EMAIL_ENV] = self._saved
+
+    def _pages(self) -> tuple[str, ...]:
+        return (info_pages.render_privacy(), info_pages.render_changelog(),
+                info_pages.render_not_found("/nope"))
+
+    def test_unset_means_no_mailto_and_no_placeholder(self):
+        self.assertEqual(info_pages.feedback_email(), "")
+        for page in self._pages():
+            self.assertNotIn("mailto:", page, "没配邮箱时不许渲染 mailto")
+            self.assertNotIn("反馈邮箱", page, "没配邮箱时也不许留一个空着的「反馈邮箱：」")
+
+    def test_legal_address_shows_up_on_every_page(self):
+        os.environ[info_pages.EMAIL_ENV] = f"  {self.LEGAL}  "
+        self.assertEqual(info_pages.feedback_email(), self.LEGAL, "两端空白要先 strip 掉")
+        for page in self._pages():
+            self.assertIn(f"mailto:{self.LEGAL}", page, "配了邮箱，页脚与 404 都要给 mailto")
+            self.assertIn(f"邮箱反馈（{self.LEGAL}）", page, "链接文案要写出地址本身")
+
+    def test_illegal_values_are_treated_as_absent(self):
+        for bad in ("abc", "a@b", "a@@b.com", "a@b.", "a b@c.com", ""):
+            os.environ[info_pages.EMAIL_ENV] = bad
+            self.assertEqual(info_pages.feedback_email(), "",
+                             f"{bad!r} 不是完整邮箱（一个 @、两边非空、域名带点），不该被采用")
+            self.assertNotIn("mailto:", info_pages.render_not_found(), f"{bad!r} 漏成了 mailto")
+
+    def test_footer_and_404_share_one_fragment(self):
+        os.environ[info_pages.EMAIL_ENV] = self.LEGAL
+        frag = info_pages.feedback_links()
+        self.assertIn(f"mailto:{self.LEGAL}", frag)
+        for page in self._pages():
+            self.assertIn(frag, page, "页脚与 404 要复用同一段片段，别各写一套「有没有邮箱」")
+
+
+class NotFoundPageTest(unittest.TestCase):
+    """C：404 页要像个页面——说清没这个页面、给两条路、给反馈入口。"""
+
+    def setUp(self):
+        self._saved = os.environ.pop(info_pages.EMAIL_ENV, None)
+
+    def tearDown(self):
+        os.environ.pop(info_pages.EMAIL_ENV, None)
+        if self._saved is not None:
+            os.environ[info_pages.EMAIL_ENV] = self._saved
+
+    def test_is_a_complete_page_with_two_ways_back(self):
+        page = info_pages.render_not_found()
+        self.assertTrue(page.lstrip().startswith("<!DOCTYPE html>"), "404 必须是整页，不是一行 JSON")
+        self.assertIn("404", page)
+        self.assertIn("这个地址没有页面", page)
+        self.assertIn('class="top"', page, "404 页也要有站内导航")
+        self.assertIn('href="/"', page)
+        self.assertIn("回首页", page)
+        self.assertIn('href="/chat"', page)
+        self.assertIn("去改稿工作台", page)
+        self.assertIn("github.com/xixi178249/resume-reviewer/issues", page,
+                      "404 页也得能直接提反馈")
+
+    def test_requested_path_is_escaped(self):
+        page = info_pages.render_not_found("/foo?x=1&y=<script>alert(1)</script>")
+        self.assertIn("你访问的是", page)
+        self.assertIn("/foo?x=1&amp;y=&lt;script&gt;", page, "地址栏来的字符串必须转义")
+        self.assertNotIn("<script>", page, "地址里的标签不许原样进页面")
+
+    def test_empty_label_leaves_no_blank_row(self):
+        page = info_pages.render_not_found()
+        self.assertNotIn("你访问的是", page)
+        self.assertNotIn("<code></code>", page, "没传路径就别留一个空的行内代码")
+
+    def test_copy_is_written_for_candidates(self):
+        page = info_pages.render_not_found("/nope")
+        for jargon in ("后端", "服务端"):
+            self.assertNotIn(jargon, page, f"404 页是给投简历的人看的，不该出现「{jargon}」")
+        self.assertIn("写错", page)
+        self.assertIn("旧链接", page)
 
 
 if __name__ == "__main__":

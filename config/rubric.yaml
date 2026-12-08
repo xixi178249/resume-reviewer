@@ -28,6 +28,15 @@ format:
   pages_chars: 900
 
 # ---------------------------------------------------------------------------
+# 正文长度上限（v2.8）：超过就前置拒绝，不要等评审跑完再报「超出 schema」
+# ---------------------------------------------------------------------------
+limits:
+  # 投递简历超过 5 页基本没人看，也超出报告「版面」一项能判的范围
+  # （prompts/output-schema-v1.8.json 里 estimated_pages 的 maximum 就是 5）。
+  # 字数上限由 pages_chars × max_pages 算出来，不在这里写死，改一页字数时自动跟。
+  max_pages: 5
+
+# ---------------------------------------------------------------------------
 # 检验 2 · 可读性（长句、弱动词行）
 # ---------------------------------------------------------------------------
 readability:
@@ -220,6 +229,15 @@ industries:
     weights:
       role_fit: 25
       impact: 28
+      evidence_quality: 20
+      structure: 12
+      competitiveness: 15
+  ai_product:
+    label: AI 产品/大模型应用
+    emphasis: 大模型落地经验、评测集与指标口径、从 0 到 1、可复现的实验记录
+    weights:
+      role_fit: 27
+      impact: 26
       evidence_quality: 20
       structure: 12
       competitiveness: 15

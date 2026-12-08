@@ -43,6 +43,7 @@ __all__ = [
     "get",
     "num",
     "thin",
+    "limits",
     "ATS_PROBES",
     "ats_visual_items",
     "ats_blocking_items",
@@ -300,6 +301,31 @@ def thin() -> dict[str, int]:
     if out["max_questions"] < 1:
         raise RubricError("thin.max_questions 至少为 1，否则建议模式问不出任何问题")
     return out
+
+
+def limits() -> dict[str, int]:
+    """正文长度上限（见 config/rubric.yaml 的 `limits:` 段）。
+
+    字数上限由 `format.pages_chars × limits.max_pages` 算出来：调整「一页多少字」
+    时上限自动跟着走，不会出现「页数按 900 字/页算、上限按 800 字/页算」的分裂。
+
+    这条上限要**在评审之前**用：schema 里 estimated_pages 的 maximum 是 5，
+    5500 字的正文跑完一次评审才报「6 页超出 5 页」，用户白等一轮还以为是系统坏了。
+    """
+    max_pages = get("limits.max_pages")
+    if isinstance(max_pages, bool) or not isinstance(max_pages, int):
+        raise RubricError(f"limits.max_pages 必须是整数，实际是 {max_pages!r}")
+    if max_pages < 1:
+        raise RubricError(f"limits.max_pages 至少为 1，实际是 {max_pages}")
+    pages_chars = get("format.pages_chars")
+    if isinstance(pages_chars, bool) or not isinstance(pages_chars, int):
+        raise RubricError(f"format.pages_chars 必须是整数，实际是 {pages_chars!r}")
+    if pages_chars < 100:
+        raise RubricError(
+            f"format.pages_chars={pages_chars} 太小（中文简历一页至少几百字），"
+            "按它算出的字数上限会把正常简历全拒掉"
+        )
+    return {"max_pages": max_pages, "max_chars": pages_chars * max_pages}
 
 
 # 平台层里 checks 的 key 前缀决定这条能不能从正文判出来（见 rubric.yaml 的 ats 段）

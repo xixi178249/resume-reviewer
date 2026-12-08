@@ -338,6 +338,99 @@ def expected_verdict(score: int) -> str:
     return "reject"
 
 
+# ---------------------------------------------------------------- 句子完整性
+# 外部评测（修改清单 v2.7.7 第 2 条）实测：报告里「2 条改写」有一半是残句拼接，
+# 比如把「负责会员体系日常运营，搭建…」按逗号切开再拼回去，留下「…日常运营，搭建」
+# 这种半截话，却照样进了「可直接复制」。这里只回答一件事：这段改写能不能当成一句
+# 读得通的话，直接粘回简历。
+#
+# 判据对着项目自带的 56 条改写标定过（samples 的引擎产出 + fixtures 的 v1.1~v1.7
+# 坏样例 + prompts/example-output-v1.8-good.json），每条都写清为什么：
+#   · 去空白后 ≥8 字：合格样本里最短的一条是 9 字（"原句0，补充范围。"）；再短就
+#     只剩一个词，够不上「一句话」。
+#   · 按 。！？ 切出来的句子 ≥5 字：合格样本里最短的完整句是 6 字（"接口共 32 个"）；
+#   · 按 ，； 切出来的分句 ≥3 字：合格样本里最短的分句是 3 字（"原句0"），而实测的
+#     残句尾巴「搭建」只有 2 字 —— 3 字是能区分「分句」和「断尾」的线；
+#   · 句末停在逗号/分号，或停在「并且/因为/以及/的/和/与」这类词上 —— 话没说完；
+#   · 出现连续标点（，，/。。/，。）—— 两段话硬拼的痕迹。
+# 刻意**不**要求句末必须有 。！？：项目自带的合格改写里有 26/56 条没有句末标点，
+# 连 prompts/example-output-v1.8-good.json 的 3 条正例全都没有。把缺句号判成残句会
+# 把正例全毙掉、报告里能用的改写更少 —— 那正是本条评测要修的病。缺句号是标点习惯，
+# 不是句子被切断，所以交给引擎补「。」，校验只管「话有没有断在半截」。
+REWRITE_MIN_CHARS = 8
+# 8 字以下大多只剩一个名词，够不上「一句话」；但项目自带的「信息极少」简历里唯一可改的
+# 一句是「负责会员体系。」（6 个字，主谓宾齐全）。8 字硬线会把它判死 → 改写条数从 2 掉到
+# 1 → 质量门禁按 REWRITES_INSUFFICIENT 直接拒收整份报告，把好句子误杀比放过短句更伤。
+# 所以 6~7 字补一条旁路：必须带谓语动词（「负责」这类）才算句子，光一个名词短语
+# （「会员体系」）仍然不合格。
+REWRITE_MIN_CHARS_WITH_VERB = 6
+REWRITE_VERBS = re.compile(
+    r"负责|参与|协助|配合|跟进|主导|设计|牵头|搭建|重构|优化|推动|落地|架构|规划|完成"
+    r"|使用|实现|编写|修复|维护|开发|支持|推进|对接|上线|迁移|部署|测试|补充|补全|整理"
+    r"|梳理|统计|分析|调研|收集|总结|做|用|写|跑|搭")
+REWRITE_MIN_SENTENCE = 5
+REWRITE_MIN_CLAUSE = 3
+REWRITE_DANGLING_PUNCT = "，、；：,;:"
+REWRITE_DANGLING_WORDS = tuple(sorted((
+    "并且", "而且", "但是", "因为", "所以", "以及", "然后", "因此", "从而", "同时",
+    "另外", "如果", "虽然", "除非", "甚至", "把", "将", "被", "在", "对", "给", "向",
+    "从", "为", "的", "和", "与", "及", "跟", "并", "或", "且", "而", "但",
+), key=len, reverse=True))
+REWRITE_GLUE = re.compile(r"[，,。.；;、：:！!？?]{2,}")
+# 英文句号只有后面跟空白或到结尾才算句末，否则「1.2 万 QPS」「GPA 3.6/4.0」会被从
+# 数字中间切断，好句子被误判成残句。
+_SENTENCE_SPLIT = re.compile(r"[。！？!?]+|\.(?=\s|$)")
+_BRACKETS = re.compile(r"（[^（）]*）|\([^()]*\)|【[^【】]*】|\[[^\[\]]*\]")
+_TAIL_NOISE = "\"'“”‘’「」『』（）()【】[]。！？.!?…— \t"
+
+
+def _solid(text: str) -> str:
+    """只数真正的字：去掉空白，标点照留（「，」本身就是断句信号）。"""
+    return re.sub(r"\s", "", text or "")
+
+
+def rewrite_is_complete(rewritten: str) -> tuple[bool, str]:
+    """这段改写能不能当成一句完整的话直接粘回简历：(是否合格, 不合格原因)。
+
+    判据见上面常量的注释，每条都对着 56 条实测样本标定过。
+    """
+    body = BULLET.sub("", str(rewritten or "").strip()).strip()
+    if not body:
+        return False, "改写是空的，没有可用的句子"
+    chars = len(_solid(body))
+    if chars < REWRITE_MIN_CHARS:
+        # 短句只有在带谓语时才算「一句话」：光一个名词短语读不成句。
+        if chars < REWRITE_MIN_CHARS_WITH_VERB or not REWRITE_VERBS.search(body):
+            return False, (f"只有 {chars} 个字（去空白），不足 {REWRITE_MIN_CHARS} 字"
+                           f"且没有谓语动作，读不成一句话")
+    glue = REWRITE_GLUE.search(body)
+    if glue:
+        return False, f"出现连续标点「{glue.group(0)}」，是两段话硬拼在一起的痕迹"
+    tail = body.rstrip(_TAIL_NOISE)
+    if tail and tail[-1] in REWRITE_DANGLING_PUNCT:
+        return False, f"以「{tail[-1]}」结尾，话没说完"
+    for word in REWRITE_DANGLING_WORDS:
+        if tail.endswith(word):
+            return False, f"停在「{word}」上，句子断在半截"
+    # 括号里多是项目名、统计口径，不当分句看；摘掉再判句子结构，摘空了就按原文判。
+    structure = _BRACKETS.sub("", body) or body
+    for part in _SENTENCE_SPLIT.split(structure):
+        part = part.strip(" \t，,、；;：:")
+        if not part:
+            continue
+        n = len(_solid(part))
+        if n < REWRITE_MIN_SENTENCE:
+            return False, f"「{part}」只有 {n} 个字，是被切断的半截话"
+        for clause in re.split(r"[，,；;]", part):
+            clause = clause.strip()
+            if not clause:
+                continue
+            m = len(_solid(clause))
+            if m < REWRITE_MIN_CLAUSE:
+                return False, f"「{clause}」只剩 {m} 个字，是被切断的半截话"
+    return True, ""
+
+
 # ---------------------------------------------------------------- 校验
 def check(review: dict, resume_text: str) -> dict:
     errors: list[str] = []
@@ -520,10 +613,15 @@ def check(review: dict, resume_text: str) -> dict:
                 f"应为 {exp_gi}，实际 {gi}"
             )
 
-    # --- 3. 事实：改写不得凭空造数字
+    # --- 3. 事实：改写不得凭空造数字；读不通的改写整条剔除（不是只给个 warning）
     resume_nums = numbers_in(resume_text)
+    kept: list[dict] = []
+    dropped: list[tuple[int, str]] = []
     for i, rw in enumerate(review.get("rewrites") or []):
-        stats["rewrites"] += 1
+        ok, why = rewrite_is_complete(rw.get("rewritten", ""))
+        if not ok:
+            dropped.append((i, why))
+            continue
         new = numbers_in(rw.get("rewritten", "")) - resume_nums
         if new:
             stats["invented_numbers"].append({"index": i, "numbers": sorted(new)})
@@ -534,8 +632,19 @@ def check(review: dict, resume_text: str) -> dict:
         # 在 canon 下与原句相同，会被误报成「没有实际改写」（规则引擎真的这么出过）。
         if raw_new and raw_new == raw_old:
             warnings.append(f"rewrite[{i}] 与原句相同，没有实际改写")
-    if stats["rewrites"] < REWRITES_MIN:
-        errors.append(f"rewrites 至少 {REWRITES_MIN} 条，实际 {stats['rewrites']}")
+        kept.append(rw)
+    stats["rewrites"] = len(kept)
+    if dropped:
+        # 就地剔除：下游（质量门禁、报告、「可直接复制的片段」）拿到的就是一份
+        # 只含可用改写的结果，残句不会一路漏到复制区。
+        review["rewrites"] = kept
+        stats["rewrites_dropped"] = len(dropped)
+        detail = "；".join(f"第 {i + 1} 条：{why}" for i, why in dropped)
+        warnings.append(
+            f"剔除了 {len(dropped)} 条读不通的改写（残句或拼接痕迹），不进报告也不进复制区：{detail}"
+        )
+    if len(kept) < REWRITES_MIN:
+        errors.append(f"rewrites 至少 {REWRITES_MIN} 条，实际 {len(kept)}")
 
     # --- 4. 可执行性：不看禁用词，看有没有可执行锚点
     for i, it in enumerate(review.get("issues") or []):

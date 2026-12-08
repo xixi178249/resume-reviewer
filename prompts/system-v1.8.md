@@ -253,6 +253,7 @@ gate_interview.pass = (evidence_quality ≥ 3) 且 (followup_risks 中 risk=high
 | `soe` | 国企/体制内 | 32/15/20/18/15 |
 | `design` | 设计/创意 | 22/18/18/27/15 |
 | `product` | 产品/运营 | 25/28/20/12/15 |
+| `ai_product` | AI 产品/大模型应用 | 27/26/20/12/15 |
 | `education` | 教育/培训 | 30/22/18/15/15 |
 | `medical` | 医疗/医药 | 32/20/20/13/15 |
 | `game` | 游戏 | 25/26/22/12/15 |
