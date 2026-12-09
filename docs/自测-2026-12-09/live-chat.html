@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>改稿工作台 · 简历评审助手</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:#fff; --line:#e5e7eb; --ink:#111827; --muted:#6b7280;
+    --accent:#2563eb; --accent-soft:#eff6ff; --ok:#047857; --ok-soft:#ecfdf5;
+    --warn:#b45309; --warn-soft:#fffbeb; --bad:#b91c1c; --bad-soft:#fef2f2;
+    --hi:#fff7cc; --hi-line:#eab308;
+    /* 中文优先的字体栈：拉丁放 system-ui 之后不抢中文字形；
+       PingFang/雅黑/Noto 三级覆盖 mac、Windows、Linux，缺一档不会掉到宋体。
+       雅黑只有 400/700 两档，所以标题一律用 700，不要用 600（600 会被合成成假粗体）。 */
+    --sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB",
+           "Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  /* 字阶（只有 5 档，避免 11/11.5/12/12.5/13.5 混排）：
+     12 标签与辅助 / 13 次要 / 14.5 正文 / 16 面板标题 / 20 页标题
+     正文最小 12px —— 中文在 11px 下发虚，100% 缩放下几乎认不出笔画。 */
+  body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.65 var(--sans);
+       -webkit-font-smoothing:antialiased}
+  header{position:sticky;top:0;z-index:20;background:#0f172a;color:#fff;
+         padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  header h1{font-size:16px;margin:0;font-weight:700}
+  header .sp{flex:1}
+  header a{color:#93c5fd;text-decoration:none;font-size:13px}
+  header input,header select{border:1px solid #334155;background:#1e293b;color:#e2e8f0;
+        border-radius:6px;padding:5px 8px;font-size:13px}
+  header input[type=password]{width:230px}
+  header button{border:0;border-radius:6px;background:#2563eb;color:#fff;
+        padding:6px 12px;font-size:13px;cursor:pointer}
+  header button.ghost{background:#1e293b;border:1px solid #334155}
+  /* 标题和版本号原来贴在一起，看着像连成一串；用分隔线拉开层次 */
+  header .note{font-size:12.5px;color:#94a3b8;padding-left:12px;
+               border-left:1px solid #334155;font-variant-numeric:tabular-nums}
+  /* 页脚：以前改简历页没有任何出口，也看不到版本标签和隐私说明 */
+  .chat-foot{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 12px 18px;
+             padding-top:10px;border-top:1px solid var(--line);
+             font-size:12.5px;color:var(--muted)}
+  .chat-foot a{color:#2563eb;text-decoration:none}
+  .chat-foot a:hover{text-decoration:underline}
+  .chat-foot .cold{color:#94a3b8}
+
+  .app{display:grid;grid-template-columns:230px minmax(0,1fr) 400px;gap:12px;
+       padding:12px;align-items:start}
+  .col{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+  .col h2{font-size:13px;margin:0;padding:10px 12px;border-bottom:1px solid var(--line);
+          color:var(--muted);font-weight:700;letter-spacing:0}
+  .pane{padding:10px 12px}
+
+  /* 左：版本时间线 */
+  .vlist{max-height:calc(100vh - 130px);overflow:auto}
+  .vrow{display:flex;gap:8px;align-items:baseline;padding:8px 12px;border-bottom:1px dashed var(--line);
+        cursor:pointer}
+  .vrow:hover{background:#fafafa}
+  .vrow.on{background:var(--accent-soft);border-left:3px solid var(--accent)}
+  .vrow .ver{font-weight:700;font-size:13.5px}
+  .vrow .sc{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700;
+            font-size:14px}
+  .vrow .sc small{font-weight:400;color:var(--muted);font-size:12px}
+  .vrow .src{font-size:12px;color:var(--muted)}
+  .vempty{padding:14px 12px;color:var(--muted);font-size:12.5px;line-height:1.7}
+
+  /* 中：简历正文 */
+  .doc{max-height:calc(100vh - 150px);overflow:auto;padding:14px 16px;
+       font-size:15px;line-height:1.9;white-space:pre-wrap;
+       overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  .doc .ln{display:block;border-left:3px solid transparent;padding-left:6px;margin-left:-6px}
+  /* 以项目符号开头的行做悬挂缩进：折行后对齐到文字，不是对齐到「•」 */
+  .doc .ln.bul{padding-left:1.15em;text-indent:-1.15em}
+  .doc .ln.hit{background:var(--hi);border-left-color:var(--hi-line)}
+  .doc .ln.sel{background:#eef2ff;border-left-color:var(--accent)}
+  .card{border:1px solid #dbeafe;background:#f8fbff;border-radius:8px;margin:8px 0;padding:10px;
+        white-space:normal}
+  .card .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+  .tag{font-size:12px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .tag.content{border-color:#bfdbfe;background:#eff6ff;color:#1d4ed8}
+  .tag.layout{border-color:#ddd6fe;background:#f5f3ff;color:#6d28d9}
+  .tag.warn{border-color:#fed7aa;background:var(--warn-soft);color:var(--warn)}
+  .pair{display:grid;grid-template-columns:1fr;gap:6px;font-size:13.5px;line-height:1.75}
+  .pair .k{font-size:12px;color:var(--muted);margin-bottom:2px;letter-spacing:.2px}
+  .old{background:#fff5f5;border:1px solid #fecaca;border-radius:6px;padding:7px 9px}
+  .new{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:7px 9px}
+  /* 「«待补：指标»」是给用户的指令，不是简历内容。以前它和正文一模一样，
+     一眼扫过去会被当成已写好的事实直接投出去 —— 必须看起来就不一样。 */
+  .ph{background:#fef3c7;border-bottom:1px dashed #d97706;border-radius:3px;
+      padding:0 3px;color:#92400e;font-variant-numeric:tabular-nums;font-size:.95em}
+  /* 分数变动：正绿负红 + 等宽数字，扫一眼就知道变好还是变差 */
+  .delta{font-variant-numeric:tabular-nums;font-weight:700}
+  .delta.up{color:var(--ok)} .delta.down{color:var(--bad)} .delta.flat{color:var(--muted)}
+  .why{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.7}
+  .fills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .fills label{font-size:12px;color:var(--muted);display:flex;gap:4px;align-items:center;
+               background:#fff;border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+  .fills input{width:96px;border:1px solid var(--line);border-radius:4px;padding:2px 6px;
+               font-size:12.5px;font-variant-numeric:tabular-nums}
+  .card .acts{display:flex;gap:8px;margin-top:8px;align-items:center}
+  .card .acts button{border:1px solid var(--line);background:#fff;border-radius:6px;
+        padding:4px 11px;font-size:12.5px;cursor:pointer}
+  .card .acts button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .card .acts .risk{font-size:12px;color:var(--warn);font-weight:700}
+
+  /* 右：对话流 */
+  .chat{display:flex;flex-direction:column;max-height:calc(100vh - 130px)}
+  .msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+  .msg{max-width:96%}
+  .msg .who{font-size:12px;color:var(--muted);margin-bottom:3px}
+  .msg .body{border-radius:10px;padding:9px 11px;white-space:pre-wrap;
+             overflow-wrap:anywhere;line-height:1.75;font-size:14px}
+  .msg.me{align-self:flex-end}
+  .msg.me .body{background:var(--accent);color:#fff}
+  .msg.ai .body{background:#f3f4f6}
+  .msg .body.bad{background:var(--bad-soft);color:var(--bad);border:1px solid #fecaca}
+  .msg .body.ok{background:var(--ok-soft);color:var(--ok);border:1px solid #bbf7d0}
+  .msg .body.warn{background:var(--warn-soft);color:var(--warn);border:1px solid #fde68a}
+  .composer{border-top:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:8px}
+  .composer textarea{width:100%;min-height:64px;max-height:180px;resize:vertical;
+        border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+  .composer .row{display:flex;gap:8px;align-items:center}
+  .composer button{border:0;border-radius:6px;background:var(--accent);color:#fff;
+        padding:7px 14px;font-size:13px;cursor:pointer}
+  .composer button.ghost{background:#fff;border:1px solid var(--line);color:var(--ink)}
+  .composer button:disabled{opacity:.55;cursor:not-allowed}
+  .hint{font-size:12.5px;color:var(--muted);line-height:1.65}
+  .banner{margin:0 12px 8px;border-radius:8px;padding:9px 11px;font-size:13px;line-height:1.7;display:none}
+  .dhead{display:flex;align-items:baseline;gap:10px;justify-content:space-between}
+  .dhead h2{margin:0}
+  .dhead button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 10px;
+        font-size:12.5px;cursor:pointer;color:var(--ink);flex:none}
+  .dhead button:hover{border-color:var(--accent);color:var(--accent)}
+  .editor{display:none;padding:0 12px 12px}
+  .editor.show{display:block}
+  .editor textarea{width:100%;min-height:360px;border:1px solid var(--line);border-radius:8px;
+        padding:10px;font:inherit;font-size:14px;line-height:1.85;resize:vertical}
+  .editor .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .editor button{border:0;border-radius:6px;background:var(--accent);color:#fff;
+        padding:7px 14px;font-size:13px;cursor:pointer}
+  .editor button.ghost{background:#fff;border:1px solid var(--line);color:var(--ink)}
+  .banner.show{display:block}
+  .banner.ok{background:var(--ok-soft);border:1px solid #bbf7d0;color:var(--ok)}
+  .banner.bad{background:var(--bad-soft);border:1px solid #fecaca;color:var(--bad)}
+  .banner.warn{background:var(--warn-soft);border:1px solid #fed7aa;color:var(--warn)}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid #c7d2fe;
+        border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;
+        vertical-align:-2px;margin-right:6px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @media (max-width:1080px){
+    .app{grid-template-columns:200px minmax(0,1fr) 340px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>改稿工作台</h1>
+  <span class="note" id="verNote">应用 v2.8.0 · 量表 v1.8</span>
+  <span class="sp"></span>
+  <input type="password" id="key" placeholder="你的 API Key（可选 · 填了才有逐句改写）" autocomplete="off" />
+  <select id="model" title="默认 deepseek-chat">
+    <option value="">默认模型</option>
+    <option value="deepseek-chat">deepseek-chat</option>
+    <option value="deepseek-flash">deepseek-flash</option>
+  </select>
+  <button class="ghost" id="btnCheckKey">测 Key</button>
+  <button class="ghost" id="btnDownload" title="公网版不留历史，改完先存一份">下载当前版 .txt</button>
+  <a href="/">← 回评审页</a>
+</header>
+
+<div class="app">
+  <!-- 左：版本时间线 -->
+  <aside class="col">
+    <h2>版本时间线</h2>
+    <div class="vlist" id="vlist"><div class="vempty">还没开始</div></div>
+  </aside>
+
+  <!-- 中：简历正文 -->
+  <main class="col">
+    <div class="dhead">
+      <h2>简历正文 <span class="hint" id="docMeta"></span></h2>
+      <button id="btnEdit" title="自己动笔改这一版；保存后立刻按同一套规则重评并报差">自己改这一版</button>
+    </div>
+    <div class="banner" id="banner"></div>
+    <div class="doc" id="doc">先把简历贴到右边（或直接上传），然后开始改稿。</div>
+    <div class="editor" id="editor">
+      <textarea id="editText" spellcheck="false" placeholder="在这里直接改正文。改完点下面「保存并重评」。"></textarea>
+      <div class="row">
+        <button id="btnSaveEdit">保存并重评</button>
+        <button class="ghost" id="btnCancelEdit">取消</button>
+        <span class="hint" id="editHint">存成新版本 → 立刻按同一套规则重评 → 告诉你分数变了多少。旧版本不会丢，可以撤回。</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- 右：对话流 -->
+  <section class="col chat">
+    <h2>对话</h2>
+    <div class="msgs" id="msgs">
+      <div class="msg ai"><div class="who">说明</div>
+        <div class="body">这里的每一句改动都会先变成「原文 → 新文」的卡片，你勾了才会写进简历；
+写进去就会自动重评并告诉你分数变了多少。改坏了可以撤回。</div></div>
+    </div>
+    <div class="composer">
+      <textarea id="input" placeholder="例：把兼职那条改成有结果的写法，缺数据留占位符 / 项目经历那一段怎么改更像产品经理 / 只改技能栏那三行"></textarea>
+      <div class="row">
+        <button id="btnSend">发送</button>
+        <button class="ghost" id="btnUndo" title="切回上一版，不做反向计算">撤回上一版</button>
+        <button class="ghost" id="btnScore" title="给当前版本打分，才能比分数">给当前版打分</button>
+        <span class="hint" id="status"></span>
+      </div>
+      <div class="hint">简历正文太短时可先在这里粘贴：<button class="ghost" id="btnPaste" style="padding:2px 8px">用粘贴的文本开一版</button></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  const $ = (s) => document.querySelector(s);
+  const KEY_STORE = 'rr.key';
+  const MODEL_STORE = 'rr.model';
+  // 枚举值不许直接上屏：中文界面里蹦出 reject / number_added，又是 12px 小字，
+  // 既看不懂也看不清。统一在这里译一次。
+  const VERDICT_ZH = { strong_pass:'强推', pass:'通过', borderline:'临界', reject:'不过' };
+  const DELTA_ZH = { none:'事实未变', number_added:'补了数字', ownership_upgrade:'权属升级',
+                     scope_change:'改了范围', wording:'只改措辞' };
+
+  let CHAT = null;           // {chat_id, doc_id, version}
+  let VERSIONS = [];
+  let CUR_VERSION = null;
+  let PATCHES = [];          // 最近一轮的补丁（含 UI 状态）
+  let DOC_TEXT = '';
+  let APPLIED_QUOTES = [];   // 已写进当前版本的行内高亮
+  let SESSION_ID = null;     // 上传简历得到的会话（可复用正文）
+  // 从评审页「在线改简历」带过来的东西：同一份正文、刚出的报告、岗位与 JD。
+  // 存在 sessionStorage，只在这个标签页、只生效一次。
+  let HANDOFF = null;
+  let JOB_LABEL = '';        // 从评审页带过来的目标岗位（只显示，不参与打分）
+  function setDocMeta(text){
+    const el = $('#docMeta');
+    if (!el) return;
+    el.textContent = String(text || '') + (JOB_LABEL ? ' · 目标岗：' + JOB_LABEL : '');
+  }
+  function readHandoff(){
+    try{
+      const raw = sessionStorage.getItem('rr.handoff');
+      if (!raw) return null;
+      sessionStorage.removeItem('rr.handoff');   // 一次性：刷新不该再"重新开一条"
+      const o = JSON.parse(raw);
+      return (o && typeof o === 'object') ? o : null;
+    }catch(e){ return null; }
+  }
+
+  const keyEl = $('#key'), modelEl = $('#model');
+
+  function loadPrefs(){
+    // 评审页把 Key 存成 JSON（{key,baseUrl,model}），这里要兼容两种写法：
+    // 否则从评审页跳过来，输入框里会出现一坨 JSON。
+    const raw = sessionStorage.getItem(KEY_STORE) || '';
+    try{
+      const o = JSON.parse(raw);
+      keyEl.value = (o && typeof o === 'object') ? (o.key || '') : raw;
+      modelEl.value = (o && typeof o === 'object') ? (o.model || sessionStorage.getItem(MODEL_STORE) || '')
+                                                   : sessionStorage.getItem(MODEL_STORE) || '';
+    }catch(e){
+      keyEl.value = raw;
+      modelEl.value = sessionStorage.getItem(MODEL_STORE) || '';
+    }
+  }
+  function savePrefs(){
+    // 只放 sessionStorage：关掉标签页就没了，不写 localStorage、不进 cookie
+    if (keyEl.value.trim()) sessionStorage.setItem(KEY_STORE, keyEl.value.trim());
+    else sessionStorage.removeItem(KEY_STORE);
+    sessionStorage.setItem(MODEL_STORE, modelEl.value || '');
+  }
+  keyEl.addEventListener('change', savePrefs);
+  modelEl.addEventListener('change', savePrefs);
+  // 从评审页跳来但当时没填 key：填完立刻接着开台，不用再点一次发送
+  keyEl.addEventListener('change', () => {
+    const hasText = !!SESSION_ID || !!(HANDOFF && (HANDOFF.text || HANDOFF.session_id));
+    if (!CHAT && hasText) ensureChat();
+  });
+
+  function keyPayload(extra){
+    const k = (keyEl.value || '').trim();
+    return Object.assign({ api_key: k, model: modelEl.value || '' }, extra || {});
+  }
+
+  function setStatus(text, spinning){
+    $('#status').innerHTML = (spinning ? '<span class="spin"></span>' : '') + (text || '');
+  }
+  function banner(kind, text){
+    const b = $('#banner');
+    b.className = 'banner show ' + kind;
+    b.textContent = text;
+  }
+  function clearBanner(){ $('#banner').className = 'banner'; }
+
+  async function api(path, body, method){
+    const res = await fetch(path, {
+      method: method || 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: method === 'GET' ? undefined : JSON.stringify(body || {}),
+    });
+    let data = null;
+    try { data = await res.json(); } catch(e){ /* 非 JSON */ }
+    if (!data) throw new Error('服务返回了非 JSON（HTTP ' + res.status + '）');
+    return data;
+  }
+
+  // ------------------------------------------------------------ 版本时间线
+  function renderVersions(){
+    const box = $('#vlist');
+    if (!VERSIONS.length){ box.innerHTML = '<div class="vempty">还没开始</div>'; return; }
+    box.innerHTML = '';
+    VERSIONS.slice().reverse().forEach((v) => {
+      const row = document.createElement('div');
+      row.className = 'vrow' + (v.version === CUR_VERSION ? ' on' : '');
+      const score = (v.score === null || v.score === undefined) ? '—' : v.score;
+      row.innerHTML = '<span class="ver">v' + v.version + '</span>'
+        + '<span class="src">' + ({ patch:'改稿', manual:'手改', upload:'原文' }[v.source] || '原文') + '</span>'
+        + '<span class="sc">' + score + '<small> '
+        + (VERDICT_ZH[v.verdict] || v.verdict || '') + '</small></span>';
+      row.onclick = () => showVersion(v.version);
+      box.appendChild(row);
+    });
+  }
+
+  async function showVersion(version){
+    if (!CHAT) return;
+    const r = await api('/api/chat/text?chat_id=' + encodeURIComponent(CHAT.chat_id)
+                        + '&version=' + version, null, 'GET');
+    if (!r.ok) return alert(r.error || '取版本失败');
+    CUR_VERSION = version;
+    DOC_TEXT = r.text;
+    APPLIED_QUOTES = [];
+    PATCHES = [];
+    setDocMeta('v' + version + ' · ' + (r.text || '').length + ' 字'
+      + (r.score === null || r.score === undefined ? ' · 未打分' : ' · ' + r.score + ' 分'));
+    renderDoc();
+    renderVersions();
+  }
+
+  // ------------------------------------------------------------ 正文 + 补丁卡
+  function renderDoc(){
+    const lines = (DOC_TEXT || '').split('\n');
+    const host = $('#doc');
+    host.innerHTML = '';
+    if (!DOC_TEXT){ host.textContent = '先把简历贴到右边（或直接上传），然后开始改稿。'; return; }
+    lines.forEach((line, i) => {
+      const el = document.createElement('span');
+      el.className = 'ln';
+      const hit = APPLIED_QUOTES.some(q => q && line.includes(q.slice(0, 18)));
+      if (hit) el.classList.add('hit');
+      if (/^\s*[·•\-－—\*]\s/.test(line || '')) el.classList.add('bul');
+      markPh(el, line || ' ');
+      host.appendChild(el);
+      // 补丁卡插在「锚点所在行」的下面
+      PATCHES.filter(p => p.anchorLine === i).forEach(p => host.appendChild(patchCard(p)));
+    });
+    // 找不到锚点的补丁（跨行/空白差异）放最下面，不能吞掉
+    PATCHES.filter(p => p.anchorLine === null || p.anchorLine === undefined)
+      .forEach(p => host.appendChild(patchCard(p)));
+  }
+
+  function anchorOf(quote){
+    if (!quote) return null;
+    const lines = (DOC_TEXT || '').split('\n');
+    const head = quote.trim().slice(0, 18);
+    if (!head) return null;
+    for (let i = 0; i < lines.length; i++){
+      if (lines[i].includes(head)) return i;
+    }
+    return null;
+  }
+
+  // 把 «待补：…» 包成 <mark class="ph">：它是要用户填的空，不是已写好的事实。
+  // 以前占位符和正文一模一样，扫一眼会当成真实数据直接投出去。
+  const PH_RE = /«待补：[^»]*»|\[待补充[^\]]*\]|｛待补[^｝]*｝|\{\{待补[^}]*\}\}/g;
+  function markPh(node, text){
+    const s = String(text == null ? '' : text);
+    let last = 0, m;
+    PH_RE.lastIndex = 0;
+    while ((m = PH_RE.exec(s)) !== null){
+      if (m.index > last) node.appendChild(document.createTextNode(s.slice(last, m.index)));
+      const mk = document.createElement('mark');
+      mk.className = 'ph';
+      mk.textContent = m[0];
+      node.appendChild(mk);
+      last = m.index + m[0].length;
+    }
+    if (last < s.length) node.appendChild(document.createTextNode(s.slice(last)));
+  }
+
+  function placeholderKeys(text){
+    const out = [];
+    const re = /«待补：[^»]*»|\[待补充[^\]]*\]|｛待补[^｝]*｝|\{\{待补[^}]*\}\}/g;
+    let m;
+    while ((m = re.exec(text || '')) !== null){
+      if (out.indexOf(m[0]) === -1) out.push(m[0]);
+    }
+    return out;
+  }
+
+  function patchCard(p){
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.pid = p.id;
+
+    const hd = document.createElement('div');
+    hd.className = 'hd';
+    hd.innerHTML = '<strong>[' + p.id + ']</strong>'
+      + '<span class="tag ' + (p.category === 'layout' ? 'layout' : 'content') + '">'
+      + (p.category === 'layout' ? '排版' : '内容') + '</span>'
+      + '<span class="tag">' + (DELTA_ZH[p.fact_delta] || p.fact_delta || '') + '</span>'
+      + (p.needs_user_confirm ? '<span class="tag warn">需你确认</span>' : '');
+    card.appendChild(hd);
+
+    const pair = document.createElement('div');
+    pair.className = 'pair';
+    pair.innerHTML = '<div><div class="k">原文</div><div class="old"></div></div>'
+                   + '<div><div class="k">新文</div><div class="new"></div></div>';
+    // 原文必须显示：没有原文的「对照卡」等于让人凭记忆核对改了什么
+    markPh(pair.querySelector('.old'), p.quote || '—');
+    markPh(pair.querySelector('.new'), p.new_text || '');
+    card.appendChild(pair);
+
+    if (p.why){
+      const w = document.createElement('div');
+      w.className = 'why';
+      w.textContent = '为什么：' + p.why;
+      card.appendChild(w);
+    }
+    if (p.problems && p.problems.length){
+      const w = document.createElement('div');
+      w.className = 'why';
+      w.textContent = '守卫提示：' + p.problems.map(x => x.message || x.kind).join('；');
+      card.appendChild(w);
+    }
+
+    const keys = placeholderKeys(p.new_text);
+    const fillInputs = {};
+    if (keys.length){
+      const box = document.createElement('div');
+      box.className = 'fills';
+      keys.forEach((k, i) => {
+        const lab = document.createElement('label');
+        const span = document.createElement('span');
+        span.textContent = k.replace('«', '').replace('»', '');
+        const inp = document.createElement('input');
+        inp.placeholder = '我填…';
+        inp.dataset.k = k;
+        lab.appendChild(span); lab.appendChild(inp);
+        box.appendChild(lab);
+        fillInputs[k] = inp;
+      });
+      card.appendChild(box);
+    }
+
+    const acts = document.createElement('div');
+    acts.className = 'acts';
+    const btnApply = document.createElement('button');
+    btnApply.className = 'primary';
+    btnApply.textContent = '采用这条';
+    const btnSkip = document.createElement('button');
+    btnSkip.textContent = '跳过';
+    const risk = document.createElement('span');
+    risk.className = 'risk';
+    if (p.needs_user_confirm) risk.textContent = '这条改了事实强度，采用前确认属实';
+    acts.appendChild(btnApply); acts.appendChild(btnSkip); acts.appendChild(risk);
+    card.appendChild(acts);
+
+    btnApply.onclick = async () => {
+      const fills = {};
+      Object.keys(fillInputs).forEach(k => {
+        const v = (fillInputs[k].value || '').trim();
+        if (v) fills[k] = v;
+      });
+      const unfilled = keys.filter(k => !fills[k]);
+      if (unfilled.length && !confirm('还有 ' + unfilled.length + ' 个占位符没填。带着占位符重评分数会偏低，仍然写入吗？')) return;
+      await applyPatches([p.id], fills);
+    };
+    btnSkip.onclick = () => { card.remove(); };
+
+    return card;
+  }
+
+  // ------------------------------------------------------------ 对话
+  function pushMsg(who, text, kind){
+    const box = $('#msgs');
+    const el = document.createElement('div');
+    el.className = 'msg ' + (who === 'me' ? 'me' : 'ai');
+    const w = document.createElement('div');
+    w.className = 'who';
+    w.textContent = who === 'me' ? '我' : '助手';
+    const b = document.createElement('div');
+    b.className = 'body' + (kind ? ' ' + kind : '');
+    b.textContent = text;
+    el.appendChild(w); el.appendChild(b);
+    box.appendChild(el);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function ensureChat(){
+    if (CHAT) return true;
+    // 刷新页面或从别处点进来时，用 URL 上的 chat_id 接着上次的版本链。
+    // 只在同一个服务进程里有效（公网是 ephemeral，重启即失效），失效就明说。
+    const fromUrl = new URLSearchParams(location.search).get('chat_id');
+    if (fromUrl){
+      setStatus('恢复会话…', true);
+      let r = null;
+      try { r = await api('/api/chat/versions?chat_id=' + encodeURIComponent(fromUrl), null, 'GET'); }
+      catch(e){ r = null; }
+      setStatus('');
+      if (r && r.ok && (r.versions || []).length){
+        const rows = r.versions;
+        const cur = rows.find(x => x.current) || rows[rows.length - 1];
+        CHAT = { chat_id: fromUrl, doc_id: r.doc_id, version: cur.version };
+        VERSIONS = rows;
+        setDocMeta('v' + cur.version + ' · ' + (cur.chars || '') + ' 字');
+        // 上一次对话里没处理的补丁要接回来，否则刷新一次就等于把工作丢了
+        let pend = null;
+        try { pend = await api('/api/chat/pending?chat_id=' + encodeURIComponent(fromUrl), null, 'GET'); }
+        catch(e){ pend = null; }
+        const keep = (pend && pend.ok && (pend.patches || []).length) ? pend.patches : [];
+        await showVersion(cur.version);
+        if (keep.length){
+          PATCHES = keep.map(p => Object.assign({}, p, { anchorLine: anchorOf(p.quote) }));
+          renderDoc();
+          if (pend.message) pushMsg('me', pend.message);
+          pushMsg('ai', '上次那 ' + keep.length + ' 条改动还没采纳，已经接回来了。', 'ok');
+        }
+        renderVersions();
+        return true;
+      }
+      pushMsg('ai', '这个会话已经失效了（公网版进程重启会清空）。把简历重新贴进下面，重新开一条。', 'bad');
+    }
+    if (!HANDOFF) HANDOFF = readHandoff();
+    if (HANDOFF){
+      if (HANDOFF.session_id) SESSION_ID = HANDOFF.session_id;
+      // 岗位与 JD 不进输入框（工作台没有这两个框），直接显示在正文栏标题上，
+      // 让用户知道「改的时候是按哪个岗在改」。
+      if (HANDOFF.job){
+        JOB_LABEL = HANDOFF.job;
+        if (HANDOFF.jd) $('#docMeta').title = 'JD：' + HANDOFF.jd.slice(0, 200);
+      }
+    }
+    savePrefs();
+    setStatus('建版本链…', true);
+    const payload = keyPayload({
+      session_id: SESSION_ID,
+      // 历史报告没有会话，只能把脱敏正文带过来
+      text: SESSION_ID ? '' : ((HANDOFF && HANDOFF.text) || ''),
+      review_id: (HANDOFF && HANDOFF.review_id) || '',
+    });
+    if (HANDOFF && HANDOFF.job) payload.job = HANDOFF.job;
+    if (HANDOFF && HANDOFF.jd) payload.jd = HANDOFF.jd;
+    const r = await api('/api/chat/start', payload);
+    setStatus('');
+    if (!r.ok){ pushMsg('ai', r.error || '开不了会话', 'bad'); return false; }
+    if (r.carried_review){
+      // 分数必须和刚才那份报告一致：带过来的就是那份，不重评
+      pushMsg('ai', '已把刚才那份报告带进来：v1 ' + ((r.versions && r.versions[0] && r.versions[0].score != null) ? r.versions[0].score + ' 分' : '已评分')
+        + '，问题清单也在上下文里。直接说要改哪一段就行。', 'ok');
+    }
+    HANDOFF = null;
+    clearBanner();   // 开台成功就把「先填 key」的提示收掉
+    CHAT = { chat_id: r.chat_id, doc_id: r.doc_id, version: r.version };
+    VERSIONS = r.versions || [];
+    setDocMeta('v' + r.version + ' · ' + r.chars + ' 字');
+    try{ history.replaceState(null, '', '/chat?chat_id=' + r.chat_id); }catch(e){}
+    await showVersion(r.version);
+    if (r.mode === 'rules'){
+      // 没有 Key 不是失败：同一套规则照样能改、能评、能比差。
+      // 但不能假装会写句子——那一步没有模型做不了，得直说。
+      banner('warn', '无 Key 模式：不调模型，按和「基础评测」同一套规则评。'
+        + '改法是自己点正文标题旁的「自己改这一版」，存完立刻重评并报差；'
+        + '填了 Key 才有逐句改写和排版视觉评估。'
+        + (r.retention === 'ephemeral' ? ' 这台服务器不留历史：重启就没了，改完请点「下载当前版 .txt」。' : ''));
+    } else if (r.retention === 'ephemeral'){
+      banner('warn', '这台服务器不留历史：进程重启版本就没了。改完请点「下载当前版本 .txt」留存。');
+    }
+    return true;
+  }
+
+  // ------------------------------------------------------------ 自己改这一版
+  function openEditor(){
+    if (!CHAT){
+      pushMsg('ai', '先把正文贴进来、开一条版本链，再改。', 'warn');
+      return;
+    }
+    $('#editText').value = DOC_TEXT || '';
+    $('#editor').classList.add('show');
+    $('#doc').style.display = 'none';
+    $('#editHint').textContent = '存成新版本 → 立刻按同一套规则重评 → 告诉你分数变了多少。';
+    $('#editText').focus();
+  }
+  function closeEditor(){
+    $('#editor').classList.remove('show');
+    $('#doc').style.display = '';
+  }
+  async function saveEdit(){
+    if (!CHAT) return;
+    const text = ($('#editText').value || '').trim();
+    if (!text){ $('#editHint').textContent = '正文是空的，什么都没存。'; return; }
+    $('#btnSaveEdit').disabled = true;
+    setStatus('存新版本…', true);
+    let r = null;
+    try { r = await api('/api/chat/edit', { chat_id: CHAT.chat_id, text: text }); }
+    catch (e){ r = null; }
+    finally { $('#btnSaveEdit').disabled = false; setStatus(''); }
+    if (!r){
+      // 网络断了也绝不能把用户的字弄丢：框留着，人还在里面
+      $('#editHint').textContent = '服务没响应。字还在框里，先别关，再存一次。';
+      return;
+    }
+    if (!r.ok){
+      $('#editHint').textContent = r.error || '没存上。';
+      if (r.code === 'CHAT_UNCHANGED'){
+        // 没改就不存：关编辑器时把话说清楚，否则人只看到框自己合上了
+        closeEditor();
+        banner('warn', '正文和当前版一样，没存新版本。要改就往里动几个字。');
+      }
+      return;
+    }
+    closeEditor();
+    CHAT.version = r.version;
+    VERSIONS = r.versions || VERSIONS;
+    await showVersion(r.version);
+    pushMsg('me', '（我自己改了一版正文）');
+    const head = 'v' + r.version;
+    if (r.score === null || r.score === undefined){
+      banner('warn', head + ' 已存，但这次重评没通过门禁，分数不可信——点「给当前版打分」再试一次。');
+    } else if (r.before === null || r.before === undefined){
+      banner('warn', head + ' 已存，' + r.score + ' 分。上一版没打过分，比不了分差。');
+    } else if (r.delta < 0){
+      banner('bad', '分数掉了：' + head + ' ' + r.score + ' 分（' + r.delta + '）。改坏了可以点「撤回上一版」。');
+    } else if (r.delta === 0){
+      banner('warn', head + ' ' + r.score + ' 分，和上一版一样。');
+    } else {
+      banner('ok', '分数涨了：' + head + ' ' + r.score + ' 分（+' + r.delta + '）。');
+    }
+  }
+
+  async function send(){
+    const text = ($('#input').value || '').trim();
+    if (!text) return;
+    if (!(await ensureChat())) return;
+    pushMsg('me', text);
+    $('#input').value = '';
+    $('#btnSend').disabled = true;
+    setStatus('模型正在改…', true);
+    try {
+      const r = await api('/api/chat/send', { chat_id: CHAT.chat_id, message: text });
+      if (!r.ok){
+        setStatus('');
+        pushMsg('ai', r.error || '这轮没成', 'bad');
+        return;
+      }
+      pushMsg('ai', r.reply || '（没有文字说明，只有补丁）');
+      PATCHES = (r.patches || []).map(p => Object.assign({}, p, { anchorLine: anchorOf(p.quote) }));
+      if (r.manual){
+        // 规则模式不会生成补丁（模板句塞进简历只会更难读），别报成失败
+        pushMsg('ai', '想动手改就点正文标题旁的「自己改这一版」。', 'warn');
+      } else if (!PATCHES.length){
+        pushMsg('ai', '这一轮没有给出可用补丁。', 'warn');
+      }
+      renderDoc();
+    } catch (e){
+      pushMsg('ai', '请求失败：' + e.message, 'bad');
+    } finally {
+      $('#btnSend').disabled = false;
+      setStatus('');
+    }
+  }
+
+  async function applyPatches(ids, fills){
+    if (!CHAT) return;
+    setStatus('写入并重评…（约 30~60 秒）', true);
+    try {
+      const r = await api('/api/chat/apply', { chat_id: CHAT.chat_id, patch_ids: ids, fills: fills || {} });
+      if (!r.ok){
+        pushMsg('ai', r.error || '没能写入', 'bad');
+        if (r.detail) console.warn(r.detail);
+        return;
+      }
+      (r.applied || []).forEach(a => {
+        if (a.quote) APPLIED_QUOTES.push(a.quote);
+      });
+      PATCHES = PATCHES.filter(p => ids.indexOf(p.id) === -1);
+      await showVersion(r.version);
+      VERSIONS = r.versions || VERSIONS;
+      renderVersions();
+
+      const score = (typeof r.score === 'number') ? r.score : null;
+      const before = (typeof r.before === 'number') ? r.before : null;
+      const delta = (typeof r.delta === 'number') ? r.delta : null;
+      pushMsg('ai', '已写入 v' + r.version + '：' + (r.summary || ''), 'ok');
+      if (r.advice) pushMsg('ai', r.advice);
+      if (score === null){
+        banner('bad', '新版写入成功，但这次重评没通过质量门禁，分数不可信——请点「撤回上一版」。');
+      } else if (delta === null){
+        banner('warn', '这一版 ' + score + ' 分。上一版没打过分，所以比不了分差（可以先切回上一版点「给当前版打分」）。');
+      } else {
+        const sign = delta > 0 ? '+' : '';
+        const head = (before !== null ? before : '?') + ' → ' + score;
+        if (delta < 0) banner('bad', '分数掉了：' + head + '（' + sign + delta + '）。可以直接撤回。');
+        else if (delta === 0) banner('warn', '分数没变：' + head + '。');
+        else banner('ok', '分数涨了：' + head + '（' + sign + delta + '）。');
+      }
+      const left = placeholderKeys(DOC_TEXT).length;
+      if (left) banner('warn', '这版还有 ' + left + ' 个占位符没填。填完再点「给当前版打分」更准。');
+    } catch (e){
+      pushMsg('ai', '写入失败：' + e.message, 'bad');
+    } finally {
+      setStatus('');
+    }
+  }
+
+  async function undo(){
+    if (!CHAT) return;
+    if (!confirm('撤回会切回上一版（不做反向计算）。确定？')) return;
+    const r = await api('/api/chat/undo', { chat_id: CHAT.chat_id });
+    if (!r.ok) return alert(r.error || '撤回失败');
+    await showVersion(r.version);
+    VERSIONS = r.versions || VERSIONS;
+    renderVersions();
+    pushMsg('ai', '已切回 v' + r.version, 'ok');
+  }
+
+  async function score(){
+    if (!CHAT) return;
+    setStatus('打分中…（约 30~60 秒）', true);
+    try {
+      const r = await api('/api/chat/score', { chat_id: CHAT.chat_id });
+      if (!r.ok){ pushMsg('ai', r.error || '打分失败', 'bad'); return; }
+      pushMsg('ai', 'v' + r.version + ' = ' + r.score + ' 分（' + (r.verdict || '') + '）' + (r.cached ? '，用的是已存的分数' : ''), 'ok');
+      VERSIONS = (await api('/api/chat/versions?chat_id=' + encodeURIComponent(CHAT.chat_id), null, 'GET')).versions || VERSIONS;
+      renderVersions();
+      setDocMeta('v' + CUR_VERSION + ' · ' + (DOC_TEXT || '').length + ' 字 · ' + r.score + ' 分');
+    } finally { setStatus(''); }
+  }
+  async function checkKey(){
+    const k = (keyEl.value || '').trim();
+    if (!k) return alert('先填 key');
+    setStatus('测 key（会真打一次上游）…', true);
+    try {
+      const r = await api('/api/key/check', { api_key: k, model: modelEl.value || '' });
+      pushMsg('ai', r.ok ? ('key 可用' + (r.model ? '（' + r.model + '）' : '')) : (r.error || 'key 不可用'), r.ok ? 'ok' : 'bad');
+      if (r.ok) { savePrefs(); }
+    } finally { setStatus(''); }
+  }
+
+  $('#btnSend').onclick = send;
+  $('#btnEdit').onclick = () => openEditor();
+  $('#btnCancelEdit').onclick = () => closeEditor();
+  $('#btnSaveEdit').onclick = () => saveEdit();
+  $('#input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
+  });
+  $('#btnUndo').onclick = undo;
+  $('#btnScore').onclick = score;
+  $('#btnCheckKey').onclick = checkKey;
+  $('#btnDownload').onclick = () => {
+    if (!DOC_TEXT) return alert('还没有可下载的正文');
+    const blob = new Blob([DOC_TEXT], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '简历-v' + (CUR_VERSION || 1) + '.txt';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  $('#btnPaste').onclick = async () => {
+    const text = prompt('把简历正文粘进来（至少 120 字）：');
+    if (!text || text.trim().length < 120) return alert('太短了（<120 字）');
+    const r = await api('/api/extract', { name: '粘贴文本', text: text.trim() });
+    if (!r.ok) return alert(r.error || '解析失败');
+    SESSION_ID = r.session_id;
+    await ensureChat();
+  };
+
+  loadPrefs();
+  fetch('/api/health').then(r => r.json()).then(h => {
+    // 产品版本与量表版本分开写：页面上只有 v1.8 时，用户会以为那就是产品版本。
+    // 产品版本与量表版本写成和评审页一样的「应用 vX · 量表 vY」：
+    // 三个页面各写一种格式时，用户根本分不清哪个是产品版本。
+    $('#verNote').textContent = '应用 v' + h.version + ' · 量表 ' + (h.rubric_version || '?')
+      + (h.retention === 'ephemeral' ? ' · 不留历史' : '');
+    // 页脚版本走服务端注入；拿不到 health 时它仍是占位符，这里不再覆盖
+  }).catch(() => {});
+  // 带 chat_id 进来就直接接上上次的版本链，不用再点一次「发送」
+  if (new URLSearchParams(location.search).get('chat_id')) ensureChat();
+  // 从评审页「在线改简历」跳来的：正文、报告、岗位都接过去，直接开台
+  if (new URLSearchParams(location.search).get('from') === 'review'){
+    HANDOFF = readHandoff();
+    if (HANDOFF) ensureChat();
+    else pushMsg('ai', '这次没有从评审页带过来简历（可能刷新过或换了标签页）。在下面粘贴正文，同样能开台。', 'warn');
+  }
+})();
+</script>
+<footer class="chat-foot">
+  <span id="footVer">应用 v2.8.0 · 量表 v1.8</span>
+  <span><a href="/">回评审页</a> · <a href="/rules">评分规则</a> ·
+        <a href="/privacy">隐私</a> · <a href="/changelog">更新日志</a> ·
+        <a href="https://github.com/xixi178249/resume-reviewer/issues" target="_blank" rel="noopener">反馈</a></span>
+  <span class="cold">在线版首次打开约 1 分钟（免费实例冷启动），之后很快。</span>
+</footer>
+</body>
+</html>

@@ -1,0 +1,116 @@
+[
+  {
+    "check": "39 字提取",
+    "ok": true,
+    "got": "('TEXT_TOO_SHORT', '只提取到 39 字（低于 40 字），看不出是简历。请换一份文件，或直接粘贴正文（学校、经历、技能任意两块）。')",
+    "want": ""
+  },
+  {
+    "check": "40 字提取",
+    "ok": true,
+    "got": "('ok', 'None')",
+    "want": ""
+  },
+  {
+    "check": "120 字提取",
+    "ok": true,
+    "got": "('ok', 'None')",
+    "want": ""
+  },
+  {
+    "check": "121 字提取",
+    "ok": true,
+    "got": "('ok', 'None')",
+    "want": ""
+  },
+  {
+    "check": "超长正文在评审前被拦",
+    "ok": true,
+    "got": "('RESUME_TOO_LONG', '正文 5200 字，约 6 页，超过 5 页上限（约 4500 字）。招聘方一般只看前两页：删掉与岗位无关的经历，或拆成「主简历 + 项目附录」两份分别评。')",
+    "want": ""
+  },
+  {
+    "check": "超长被拦时不写 reports/",
+    "ok": true,
+    "got": "(318, 318)",
+    "want": ""
+  },
+  {
+    "check": "乱码 被拒",
+    "ok": false,
+    "got": "(None, 299, 'None')",
+    "want": ""
+  },
+  {
+    "check": "占位 被拒",
+    "ok": true,
+    "got": "('TEXT_TOO_SHORT', 4, '只提取到 4 字（低于 40 字），看不出是简历。请换一份文件，或直接粘贴正文（学校、经历、技能任意两块）。')",
+    "want": ""
+  },
+  {
+    "check": "JSON 片段 被拒",
+    "ok": true,
+    "got": "('TEXT_TOO_SHORT', 13, '只提取到 13 字（低于 40 字），看不出是简历。请换一份文件，或直接粘贴正文（学校、经历、技能任意两块）。')",
+    "want": ""
+  },
+  {
+    "check": "HTML 被拒",
+    "ok": false,
+    "got": "(None, 150, 'None')",
+    "want": ""
+  },
+  {
+    "check": "穿越被挡 /api/download?id=../../etc/passwd&",
+    "ok": true,
+    "got": "(400, b'{\"ok\": false, \"error\": \"\\xe8\\xae\\xb0\\xe5\\xbd\\x95 ID \\xe4\\xb8\\x8d\\xe5\\xaf\\xb9\"}')",
+    "want": ""
+  },
+  {
+    "check": "穿越被挡 /api/download?id=..%2F..%2Fetc%2Fp",
+    "ok": true,
+    "got": "(400, b'{\"ok\": false, \"error\": \"\\xe8\\xae\\xb0\\xe5\\xbd\\x95 ID \\xe4\\xb8\\x8d\\xe5\\xaf\\xb9\"}')",
+    "want": ""
+  },
+  {
+    "check": "穿越被挡 /api/report?id=../../config/rubric",
+    "ok": true,
+    "got": "(200, b'{\"ok\": false, \"error\": \"\\xe8\\xae\\xb0\\xe5\\xbd\\x95 ID \\xe4\\xb8\\x8d\\xe5\\xaf\\xb9\"}')",
+    "want": ""
+  },
+  {
+    "check": "穿越被挡 /../../config/rubric.yaml",
+    "ok": true,
+    "got": "(404, b'<!DOCTYPE html>\\n<html lang=\"zh-CN\"><head><meta charset=\"utf-')",
+    "want": ""
+  },
+  {
+    "check": "穿越被挡 /%2e%2e/%2e%2e/config/rubric.yaml",
+    "ok": true,
+    "got": "(404, b'<!DOCTYPE html>\\n<html lang=\"zh-CN\"><head><meta charset=\"utf-')",
+    "want": ""
+  },
+  {
+    "check": "10 并发全部成功",
+    "ok": true,
+    "got": "(10, [200, 200, 200, 200, 200, 200, 200, 200, 200, 200])",
+    "want": ""
+  },
+  {
+    "check": "10 个 chat_id 互不相同",
+    "ok": true,
+    "got": "10",
+    "want": ""
+  },
+  {
+    "check": "并发会话正文不串",
+    "ok": true,
+    "got": "[]",
+    "want": ""
+  },
+  {
+    "check": "并发编辑后版本链仍线性",
+    "ok": true,
+    "got": "([('A', True, 2, ''), ('B', True, 3, '')], [None, 1, 2])",
+    "want": ""
+  }
+]

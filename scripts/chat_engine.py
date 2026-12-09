@@ -387,7 +387,8 @@ class ChatSession:
                 "industry": self.industry}
         prompt = run_eval.build_prompt(text, case, version=self.prompt_version)
         doc, scores, quality = review_mod.run_reviews(
-            prompt, [], n=self.repeat, resume=text, config=self.config
+            prompt, [], n=self.repeat, resume=text, config=self.config,
+            industry=self.industry,
         )
         if self.industry:
             doc["industry"] = self.industry

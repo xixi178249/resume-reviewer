@@ -416,5 +416,40 @@ class NoIssueButOkTest(unittest.TestCase):
                                 "干净简历也该留下「缺项目/获奖章节」这条可执行的问题")
 
 
+class ExtractEarlyTest(unittest.TestCase):
+    """导入这一步就该挡住乱码：等到评审才说「读不出简历」已经太晚。
+
+    实测（2026-12-09 深度自测）：`POST /api/extract {"text": "asdfghjkl " * 30}`
+    返回 ok:true、拿到 session，用户以为导入成功，点评审才被拒——中间那一步
+    白等一次，还以为是自己文件的问题。
+    """
+
+    def setUp(self):
+        self._old = server.SESSIONS
+        server.SESSIONS = {}
+
+    def tearDown(self):
+        server.SESSIONS = self._old
+
+    def test_mash_is_rejected_at_extract(self):
+        text = "asdfghjkl " * 30                    # 300 字，长度早就够
+        r = server.api_extract({"name": "简历.txt", "text": text})
+        self.assertFalse(r.get("ok"), r)
+        self.assertEqual(r.get("code"), "TEXT_UNREADABLE")
+        self.assertIn("没有简历内容", r.get("error", ""))
+        self.assertEqual(server.SESSIONS, {}, "挡下了就不该留 session")
+
+    def test_html_only_is_rejected_at_extract(self):
+        text = "<div><span></span></div>" * 8
+        r = server.api_extract({"name": "页面.html", "text": text})
+        self.assertFalse(r.get("ok"), r)
+        self.assertEqual(r.get("code"), "TEXT_UNREADABLE")
+
+    def test_real_resume_still_passes(self):
+        r = server.api_extract({"name": "简历.txt", "text": NoIssueButOkTest.CLEAN})
+        self.assertTrue(r.get("ok"), r.get("error"))
+        self.assertEqual(len(server.SESSIONS), 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -477,7 +477,7 @@ class DimensionReportTest(unittest.TestCase):
         md = self._render(doc)
         self.assertIn("不一致", md)
         self.assertIn("差了 3 分", md)
-        self.assertIn("请以下载的 JSON 为准", md)
+        self.assertIn("请以 .json 为准", md)
 
     def test_missing_dimension_scores_skips_section(self):
         # 老结果 / 规则引擎异常：缺维度分时整节跳过，不能抛异常也不能给半张表

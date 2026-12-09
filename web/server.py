@@ -148,6 +148,9 @@ RETENTION_LINE = (
 
 # 公开部署时的最低限度防刷：单 IP 每小时 N 次、全站每天 M 次模型调用
 RATE_PER_HOUR = int(os.environ.get("RATE_PER_HOUR", "20"))
+# 提取是本机解析，不花钱；它和「评审」共用一个 20 次的桶时，一轮自测就能
+# 把评审额度耗光（实测 2026-12-09）。分开计，提取给更宽的上限。
+EXTRACT_PER_HOUR = int(os.environ.get("EXTRACT_PER_HOUR", "60"))
 DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "300"))
 RL = {"ips": {}, "day": "", "count": 0}
 
@@ -415,28 +418,34 @@ def _client_ip(handler) -> str:
 
 
 def allow_request(
-    ip: str, cost: int = 1, limit: int | None = None, daily: int | None = None
+    ip: str, cost: int = 1, limit: int | None = None, daily: int | None = None,
+    bucket: str = "review",
 ) -> tuple[bool, str]:
     """滑动窗口限流。cost = 这次要消耗几次模型调用（评审 3 次就记 3）。
 
     limit/daily 可覆盖：用自己的 key 的人花的是自己的钱，服务器只出算力，
     没必要拿全站免费额度卡他，但仍要有上限防止被脚本刷。
+
+    bucket 分开计：提取（本机解析、不花钱）和评审（要调模型）共用一个桶时，
+    一次完整自测就能把评审额度耗光，而用户在页面上看到的是「提取太频繁」。
     """
     limit = RATE_PER_HOUR if limit is None else limit
     daily = DAILY_LIMIT if daily is None else daily
     now = time.time()
     day = time.strftime("%Y-%m-%d")
+    label = {"extract": "提取", "review": "评审", "keycheck": "验证 Key"}.get(bucket, bucket)
+    key = (bucket, ip)
     with RL_LOCK:
         if RL["day"] != day:
             RL["day"], RL["count"] = day, 0
         if daily and RL["count"] + cost > daily:
             return False, "今天全站名额用完了，明天再来（也可以自己部署一份）"
-        hits = [t for t in RL["ips"].get(ip, []) if now - t < 3600]
+        hits = [t for t in RL["ips"].get(key, []) if now - t < 3600]
         if limit and len(hits) + cost > limit:
             left = max(0, int(3600 - (now - hits[0]))) if hits else 0
-            return False, f"同一个 IP 每小时最多 {limit} 次，约 {left // 60 + 1} 分钟后再试"
+            return False, f"{label}次数已达上限（同一 IP 每小时最多 {limit} 次），约 {left // 60 + 1} 分钟后再试"
         hits.extend([now] * cost)
-        RL["ips"][ip] = hits
+        RL["ips"][key] = hits
         RL["count"] += cost
         if len(RL["ips"]) > 5000:      # 别让字典无限长
             RL["ips"] = {k: v for k, v in RL["ips"].items() if any(now - t < 3600 for t in v)}
@@ -507,6 +516,18 @@ def api_extract(payload: dict) -> dict:
     # 40 字以下才算「没提取到东西」（v2.4 D4）。原来卡 80 字，把「只写了学校
     # 和一段社团」的草稿也一并拒了——那种简历读得懂，缺的是证据，不是字数。
     thin_cfg = rubric.thin()
+    # 乱码/键盘乱敲在提取这一步就说清楚（140 字的 asdf 原来会一路走到评审，
+    # 用户先看到「导入成功」，再在几十秒后被「结果未通过校验」退回）。
+    if thin_resume.classify(text) == "junk":
+        return {
+            "ok": False,
+            "code": "TEXT_UNREADABLE",
+            "error": (
+                f"读到了 {len(text)} 字，但里面没有简历内容：像是乱码、键盘乱敲或占位符。"
+                f"请换一份文件，或直接粘贴正文（学校、经历、技能任意两块）。"
+            ),
+            "chars": len(text),
+        }
     if len(text) < thin_cfg["min_chars"]:
         return {
             "ok": False,
@@ -941,7 +962,7 @@ def _api_review_impl(payload: dict, _emit_stage=None) -> dict:
         scores = [doc.get("overall_score")]
     elif MOCK:
         raw = run_eval.mock_review(sess["name"], {}, sess["text"])
-        quality = quality_gate.evaluate(raw, sess["text"])
+        quality = quality_gate.evaluate(raw, sess["text"], industry=industry)
         scores = [quality["doc"].get("overall_score")]
     else:
         prompt = run_eval.build_prompt(
@@ -949,7 +970,8 @@ def _api_review_impl(payload: dict, _emit_stage=None) -> dict:
         )
         try:
             doc, scores, quality = review_mod.run_reviews(
-                prompt, images, repeat, resume=sess["text"], config=llm_cfg
+                prompt, images, repeat, resume=sess["text"], config=llm_cfg,
+                industry=industry,
             )
         except run_eval.LLMError as exc:
             # key 无效/余额不足/地址不对：这些是使用者自己一改就好的，必须原样告诉他
@@ -1324,6 +1346,8 @@ def api_chat_start(payload: dict) -> dict:
                 target=_score_in_background, args=(chat, store, doc["version"]), daemon=True
             ).start()
 
+    versions = api_chat_versions({"chat_id": chat_id}).get("versions", [])
+    cur = next((v for v in versions if v.get("version") == doc["version"]), {})
     return {
         "ok": True,
         "chat_id": chat_id,
@@ -1336,7 +1360,11 @@ def api_chat_start(payload: dict) -> dict:
         "retention_notice": RETENTION_NOTICE,
         "rubric": run_eval.DEFAULT_PROMPT_VERSION,
         "carried_review": carried_review,
-        "versions": api_chat_versions({"chat_id": chat_id}).get("versions", []),
+        # 开台就把当前版分数摊在顶层：原来只在 versions[0] 里有，
+        # 客户端读 r.score 拿到 null，界面先显示「暂无分数」再跳。
+        "score": cur.get("score"),
+        "verdict": cur.get("verdict"),
+        "versions": versions,
     }
 
 
@@ -1557,7 +1585,8 @@ def _score_version(chat: "chat_engine.ChatSession", store, version: int) -> dict
                 "industry": chat.industry}
         prompt = run_eval.build_prompt(rec["text"], case, run_eval.DEFAULT_PROMPT_VERSION)
         doc, scores, quality = review_mod.run_reviews(
-            prompt, [], 1, resume=rec["text"], config=chat.config
+            prompt, [], 1, resume=rec["text"], config=chat.config,
+            industry=chat.industry,
         )
     store.save_review(chat.doc_id, version, quality["doc"])
     store.update_meta(chat.doc_id, version, score=quality["doc"].get("overall_score"),
@@ -2081,9 +2110,13 @@ class Handler(BaseHTTPRequestHandler):
 
         try:
             if self.path == "/api/extract":
-                ok_rl, why = allow_request(_client_ip(self), 1)
+                # 提取只在本机解析，不调模型：单独一个桶，别占用评审额度
+                ok_rl, why = allow_request(
+                    _client_ip(self), 1, limit=EXTRACT_PER_HOUR, daily=0,
+                    bucket="extract",
+                )
                 if not ok_rl:
-                    self._json({"ok": False, "error": why}, 429)
+                    self._json({"ok": False, "code": "RATE_LIMITED", "error": why}, 429)
                     return
                 res = api_extract(payload)
                 code = res.pop("_status", 200) if isinstance(res, dict) else 200
@@ -2106,7 +2139,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     ok_rl, why = allow_request(_client_ip(self), 1, daily=0)
                 if not ok_rl:
-                    self._json({"ok": False, "error": why}, 429)
+                    self._json({"ok": False, "code": "RATE_LIMITED", "error": why}, 429)
                     return
                 if self.path == "/api/review/start":
                     self._json(api_review_start(payload), 202)

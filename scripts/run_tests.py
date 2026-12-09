@@ -63,6 +63,8 @@ SUITES: list[tuple[str, list[str], str]] = [
      "评分规范单一真源：配置能读、代码只用配置、prompt 里的数字不许落后"),
     ("industries", ["scripts/test_industries.py"],
      "行业权重：每档合计 100、金融抬岗位对口、设计抬结构、未知行业回落不崩"),
+    ("score-basis", ["scripts/test_score_basis.py"],
+     "算分口径：总分/复算/JSON 同一套权重、门禁与 run_reviews 都收 industry、偶数候选取较低者"),
     ("rules", ["scripts/test_rules.py"],
      "规则透明化：分数段不跨 verdict 阈值、band_for 边界、docs/评分规则.md 与配置逐字节一致"),
     ("thin", ["scripts/test_thin_resume.py"],
@@ -205,6 +207,14 @@ def _print_result(result: dict, verbose: bool, stream=sys.stdout) -> None:
 
 
 def main() -> int:
+    # Windows 控制台默认 GBK：套件用 ✓/✗ 标结果，失败详情里带 ✅ 时会
+    # UnicodeEncodeError 直接把「跑测试」这件事本身搞崩（错误信息还盖住了
+    # 真正的失败原因）。输出流统一放宽成 UTF-8 + 替换，绝不因为打印失败而失败。
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001  老 Python / 被重定向的流
+            pass
     ap = argparse.ArgumentParser(
         description="一条命令跑完全部回归测试",
         formatter_class=argparse.RawDescriptionHelpFormatter,

@@ -1,0 +1,523 @@
+{
+  "rows": [
+    {
+      "check": "开工作台 200",
+      "ok": true,
+      "got": "(200, True, None)",
+      "want": ""
+    },
+    {
+      "check": "返回 chat_id/doc_id/version",
+      "ok": true,
+      "got": "('fd9d5732af584a63', '542ec7879246', 1)",
+      "want": ""
+    },
+    {
+      "check": "start 带 retention 与 mode=rules",
+      "ok": true,
+      "got": "('rules', 'ephemeral')",
+      "want": ""
+    },
+    {
+      "check": "pending 初始为空",
+      "ok": true,
+      "got": "{'ok': True, 'patches': [], 'message': '', 'retention': 'ephemeral'}",
+      "want": ""
+    },
+    {
+      "check": "send 200",
+      "ok": true,
+      "got": "(200, True, None)",
+      "want": ""
+    },
+    {
+      "check": "rules 模式给出人话回复",
+      "ok": true,
+      "got": "**无 Key 模式**：不调模型，用和「基础评测」同一套规则回答（同一套量表、同一套权重、同一套门槛），所以分数和报告页对得上。\n当前这一版按规则算 74 分。\n你说的「帮我把第一条经历写得更具体，说明基线和怎么算的」要逐句改写才能落地；规则这边只能指到位置。想让我真的动句子，在上面的 Key 里填一个再问一次。\n\n",
+      "want": ""
+    },
+    {
+      "check": "rules 模式不伪造补丁",
+      "ok": true,
+      "got": "patches=[]",
+      "want": ""
+    },
+    {
+      "check": "回复说明要自己改",
+      "ok": true,
+      "got": "**无 Key 模式**：不调模型，用和「基础评测」同一套规则回答（同一套量表、同一套权重、同一套门槛），所以分数和报告页对得上。\n当前这一版按规则算 74 分。\n你说的「帮我把第一条经历写得更具体，说明基线和怎么算的」要逐句改写才能落地；规则这边只能指到位置。想让我真的动句子，在上面的 Key 里填一个再问一次。\n\n",
+      "want": ""
+    },
+    {
+      "check": "edit 存新版本",
+      "ok": true,
+      "got": "(200, True, None)",
+      "want": ""
+    },
+    {
+      "check": "edit 给出新版本号与分数",
+      "ok": true,
+      "got": "(2, 74, 74, 0)",
+      "want": ""
+    },
+    {
+      "check": "同一正文再保存被拒",
+      "ok": true,
+      "got": "('CHAT_UNCHANGED', '内容和当前版一样，不用存新版本。')",
+      "want": ""
+    },
+    {
+      "check": "版本链 2 条",
+      "ok": true,
+      "got": "{'ok': True, 'doc_id': '542ec7879246', 'versions': [{'version': 1, 'parent': None, 'source': 'upload', 'chars': 317, 'created_at': '2026-12-09T07:14:21+00:00', 'score': 74, 'verdict': 'pass', 'current",
+      "want": ""
+    },
+    {
+      "check": "撤回可用",
+      "ok": true,
+      "got": "(200, True, 'None')",
+      "want": ""
+    }
+  ],
+  "raw": {
+    "start": {
+      "ok": true,
+      "chat_id": "fd9d5732af584a63",
+      "doc_id": "542ec7879246",
+      "version": 1,
+      "chars": 317,
+      "name": "",
+      "mode": "rules",
+      "retention": "ephemeral",
+      "retention_notice": "公网版不留历史：报告只存在于当前运行进程，服务重启即清空。要留档请当场下载。",
+      "rubric": "v1.8",
+      "carried_review": false,
+      "versions": [
+        {
+          "version": 1,
+          "parent": null,
+          "source": "upload",
+          "chars": 317,
+          "created_at": "2026-12-09T07:14:21+00:00",
+          "score": 74,
+          "verdict": "pass",
+          "current": true
+        }
+      ],
+      "_code": 200,
+      "_ms": 1088
+    },
+    "pending0": {
+      "ok": true,
+      "patches": [],
+      "message": "",
+      "retention": "ephemeral"
+    },
+    "send": {
+      "ok": true,
+      "manual": true,
+      "reply": "**无 Key 模式**：不调模型，用和「基础评测」同一套规则回答（同一套量表、同一套权重、同一套门槛），所以分数和报告页对得上。\n当前这一版按规则算 74 分。\n你说的「帮我把第一条经历写得更具体，说明基线和怎么算的」要逐句改写才能落地；规则这边只能指到位置。想让我真的动句子，在上面的 Key 里填一个再问一次。\n\n现在最该动的三处：\n- **简历里没有实习经历段落，而投的是实习岗**（原文：项目：会员权益配置平台，把权益规则从硬编码迁到配置中心，活动上线从 3 天缩短到 4 小时）\n  怎么改：把「项目：会员权益配置平台，把权…」这类课程/竞赛项目改写成有交付、有协作、有上线痕迹的表述，并补上项目持续了多久、做到哪一步算完成\n- **没有可点开的代码仓库或作品链接**（原文：技能：SQL、Python、Axure、数据分析）\n  怎么改：在页首补一行仓库地址，把「技能：SQL、Python、…」所在项目里能公开的部分整理成 README\n\n按顺序做这几件事就够：\n1. 把 60 字以上的长句断成两句，结果提到前半句（约 10 分钟）\n2. 挑 2 条经历，把结果补成可核对的数字（没有数字就写清范围）（约 20 分钟）\n3. 把岗位要求里的关键词逐条对上你的经历，缺的在经历里补证据（约 15 分钟）\n\n自己改也行：点右侧标题旁的「自己改这一版」，改完保存会存成新版本并立刻重评。",
+      "patches": [],
+      "problems": [],
+      "version": 1,
+      "score": 74,
+      "retention": "ephemeral",
+      "_code": 200,
+      "_ms": 943
+    },
+    "edit": {
+      "review": {
+        "ok": true,
+        "score": 74,
+        "verdict": "pass",
+        "scores": [
+          74
+        ],
+        "doc": {
+          "schema_version": "v1.8",
+          "engine": "local-rules",
+          "gate_hr": {
+            "pass": true,
+            "reason": "岗位匹配 4/5、结果量化 4/5，按初筛公式需要 role_fit≥3 且 impact≥2"
+          },
+          "gate_interview": {
+            "pass": true,
+            "reason": "证据质量 4/5（需要 ≥3），高风险追问 0 条（最多 1）"
+          },
+          "three_second_test": {
+            "job_target_clear": true,
+            "strongest_point": "工作经历：某某科技 产品运营 2023.07—至今",
+            "readable_in_3s": true,
+            "long_sentences": []
+          },
+          "format_review": {
+            "verdict": "risky",
+            "text_level": {
+              "sections_found": [
+                "教育",
+                "项目",
+                "技能",
+                "获奖"
+              ],
+              "sections_missing": [
+                "实习"
+              ],
+              "contact_parseable": true,
+              "garbled_char_count": 0,
+              "estimated_pages": 1,
+              "risk": "medium",
+              "findings": [
+                "缺 实习 类章节：学生简历常见，不影响机器解析，但 HR 会先找这几段，缺了要在别处补上对应证据"
+              ]
+            },
+            "visual_level": {
+              "known": false,
+              "checks": [],
+              "density": "unknown"
+            },
+            "summary": "只查了文本层（章节/联系方式/乱码/页数估算）：缺 实习 类章节：学生简历常见，不影响机器解析，但 HR 会先找这几段，缺了要在别处补上对应证据。排版需你自己对照原文件，规则引擎看不到版面"
+          },
+          "showcase": {
+            "positioning": "以项目和课程作业为主的候选人，没有实习经历",
+            "has_thread": true,
+            "weak_verb_lines": [],
+            "buried_results": [
+              {
+                "line": "工作经历：某某科技 产品运营 2023.07—至今",
+                "result_position": "结果挤在句子后半段"
+              },
+              {
+                "line": "- 负责会员体系运营，搭建分层召回机制，次月留存从 31% 提升到 44%（分母＝当月新增注册用户）",
+                "result_position": "结果挤在句子后半段"
+              }
+            ],
+            "self_praise": [],
+            "note": "弱动词/自评词/结果位置都由规则直接扫原文得到，不是模型判断"
+          },
+          "jd_match": {
+            "jd_provided": false,
+            "keywords": [],
+            "coverage_rate": null,
+            "stuffed_terms": [],
+            "irrelevant_note": "没有提供 JD，只能按岗位名和通用标准看",
+            "gap_summary": "贴上目标岗位的 JD 可以算出关键词覆盖率（大模型模式还能判断是否生硬堆砌）"
+          },
+          "verdict": "pass",
+          "overall_score": 74,
+          "one_line_summary": "规则引擎评测（未调用大模型）：74 分，2 条可机械确认的问题，先按下面第 1 条改；要语义级改写请用大模型模式",
+          "dimension_scores": {
+            "role_fit": {
+              "score": 4,
+              "comment": "岗位关键词命中 1/1 个（产品运营…）"
+            },
+            "impact": {
+              "score": 4,
+              "comment": "5 条经历里 5 条带结果信号（100%）"
+            },
+            "evidence_quality": {
+              "score": 4,
+              "comment": "弱动词行 0 条；0 个百分比没交代口径"
+            },
+            "structure": {
+              "score": 3,
+              "comment": "识别到 4 类章节，缺 1 类；0 行长句"
+            },
+            "competitiveness": {
+              "score": 3,
+              "comment": "可验证的公开信号：获奖/竞赛、论文/专利"
+            }
+          },
+          "hard_blockers": [],
+          "issues": [
+            {
+              "id": "I1",
+              "dimension": "role_fit",
+              "severity": "high",
+              "issue": "简历里没有实习经历段落，而投的是实习岗",
+              "evidence": "- 负责会员体系运营，搭建分层召回机制，次月留存从 31% 提升到 44%（分母＝当月新增注册用户）",
+              "why": "实习岗筛的就是「有没有在真实项目里交付过」；只有课程项目时，别人默认你还需要带教",
+              "fix": "把「- 负责会员体系运营，搭建分…」这类课程/竞赛项目改写成有交付、有协作、有上线痕迹的表述，并补上项目持续了多久、做到哪一步算完成",
+              "assertion": "fact"
+            },
+            {
+              "id": "I2",
+              "dimension": "competitiveness",
+              "severity": "medium",
+              "issue": "没有可点开的代码仓库或作品链接",
+              "evidence": "技能：SQL、Python、Axure、数据分析",
+              "why": "面试官想先看一眼你写的东西再决定聊不聊；没有链接就只能靠简历措辞说服他",
+              "fix": "在页首补一行仓库地址，把「技能：SQL、Python、…」所在项目里能公开的部分整理成 README",
+              "assertion": "fact"
+            }
+          ],
+          "rewrites": [
+            {
+              "section": "经历",
+              "original": "项目：会员权益配置平台，把权益规则从硬编码迁到配置中心，活动上线从 3 天缩短到 4 小时",
+              "rewritten": "项目：会员权益配置平台。权益规则从硬编码迁到配置中心，活动上线从 3 天缩短到 4 小时。",
+              "rationale": "「把 X 从 A 降到 B」是聊天口气；去掉「把」，结果单独成句，事实一个字没改，扫读时一眼落在数字上",
+              "fact_delta": "wording",
+              "needs_user_confirm": false,
+              "questions": [
+                "如果面试官追问这一条，你能说清自己具体做了哪一步吗？"
+              ]
+            },
+            {
+              "section": "经历",
+              "original": "- 参与订单模块重构，接口从 12 个减到 4 个，平均响应从 800ms 降到 210ms",
+              "rewritten": "参与订单模块重构。接口从 12 个减到 4 个，平均响应从 800ms 降到 210ms。",
+              "rationale": "把结果分句单独成句，扫读第一眼就落在结果上；字一个没改，只改了断句",
+              "fact_delta": "wording",
+              "needs_user_confirm": false,
+              "questions": [
+                "这件事里哪部分是你独立完成的，哪部分是你配合别人做的？",
+                "这段经历持续了多久，大概占你多少时间？",
+                "如果面试官追问这一条，你能说清自己具体做了哪一步吗？"
+              ]
+            }
+          ],
+          "number_audit": [
+            {
+              "number": "31%",
+              "context": "- 负责会员体系运营，搭建分层召回机制，次月留存从 31% 提升到 44%（分母＝当月新增注册用户）",
+              "source_clarity": "partial",
+              "denominator": "原文给出了一部分口径",
+              "measured_or_estimated": "unknown",
+              "questions": [
+                "这个 31% 的分子分母分别是什么？",
+                "是用什么方式统计出来的？"
+              ],
+              "fix": "在 31% 后面补一句口径，写成「31% 是在什么范围里算出来的」"
+            },
+            {
+              "number": "44%",
+              "context": "- 负责会员体系运营，搭建分层召回机制，次月留存从 31% 提升到 44%（分母＝当月新增注册用户）",
+              "source_clarity": "partial",
+              "denominator": "原文给出了一部分口径",
+              "measured_or_estimated": "unknown",
+              "questions": [
+                "这个 44% 的分子分母分别是什么？",
+                "是用什么方式统计出来的？"
+              ],
+              "fix": "在 44% 后面补一句口径，写成「44% 是在什么范围里算出来的」"
+            }
+          ],
+          "followup_risks": [
+            {
+              "line": "工作经历：某某科技 产品运营 2023.07—至今",
+              "questions": [
+                "这段经历里你自己负责的是哪一部分？",
+                "结果是怎么衡量的？"
+              ],
+              "ask": "这段里哪一部分是你独立负责的？做到什么程度？",
+              "prepare": "准备一句能落到动作和产出的话：你负责的模块、你做的判断、换成别人接手会差在哪；再补一句结果是怎么被看见的（上线时间、谁在用、数据在哪看）。",
+              "pitfall": "全程用「我们」，被问「具体你做了什么」时开始描述团队流程。",
+              "risk": "medium"
+            }
+          ],
+          "missing_info": [
+            "没有代码仓库或作品链接，技术岗会被追问「在哪能看」",
+            "没提供目标岗位 JD，无法算关键词覆盖率"
+          ],
+          "next_actions": [
+            {
+              "action": "把 60 字以上的长句断成两句，结果提到前半句",
+              "targets": "structure",
+              "est_minutes": 10,
+              "expected_gain": "score_up"
+            },
+            {
+              "action": "挑 2 条经历，把结果补成可核对的数字（没有数字就写清范围）",
+              "targets": "impact",
+              "est_minutes": 20,
+              "expected_gain": "verdict_upgrade"
+            },
+            {
+              "action": "把岗位要求里的关键词逐条对上你的经历，缺的在经历里补证据",
+              "targets": "role_fit",
+              "est_minutes": 15,
+              "expected_gain": "verdict_upgrade"
+            }
+          ],
+          "before_submit": [
+            "逐条回答每条改写下面的追问，确认句子里的数字与结果都是你本人做过的",
+            "确认联系方式与投递渠道一致，邮箱别写成学校临时邮箱"
+          ]
+        }
+      },
+      "compare": {
+        "score": {
+          "before": 74,
+          "after": 74,
+          "delta": 0
+        },
+        "verdict": {
+          "before": "pass",
+          "after": "pass"
+        },
+        "dims": [
+          {
+            "key": "role_fit",
+            "label": "岗位匹配",
+            "before": 4,
+            "after": 4,
+            "delta": 0
+          },
+          {
+            "key": "impact",
+            "label": "结果与量化",
+            "before": 4,
+            "after": 4,
+            "delta": 0
+          },
+          {
+            "key": "evidence_quality",
+            "label": "证据质量",
+            "before": 4,
+            "after": 4,
+            "delta": 0
+          },
+          {
+            "key": "structure",
+            "label": "结构可读性",
+            "before": 3,
+            "after": 3,
+            "delta": 0
+          },
+          {
+            "key": "competitiveness",
+            "label": "竞争力",
+            "before": 3,
+            "after": 3,
+            "delta": 0
+          }
+        ],
+        "gates": {
+          "hr": {
+            "before": true,
+            "after": true
+          },
+          "interview": {
+            "before": true,
+            "after": true
+          }
+        },
+        "format": {
+          "before": "risky",
+          "after": "risky"
+        }
+      },
+      "applied_status": [
+        {
+          "section": "经历",
+          "state": "untouched",
+          "original": "项目：会员权益配置平台，把权益规则从硬编码迁到配置中心，活动上线从 3 天缩短到 4 小时",
+          "rewritten": "项目：会员权益配置平台。权益规则从硬编码迁到配置中心，活动上线从 3 天缩短到 4 小时。"
+        },
+        {
+          "section": "经历",
+          "state": "unknown",
+          "original": "- 参与订单模块重构，接口从 12 个减到 4 个，平均响应从 800ms 降到 210ms",
+          "rewritten": "参与订单模块重构。接口从 12 个减到 4 个，平均响应从 800ms 降到 210ms。"
+        }
+      ],
+      "advice": "",
+      "ok": true,
+      "version": 2,
+      "score": 74,
+      "verdict": "pass",
+      "before": 74,
+      "delta": 0,
+      "mode": "rules",
+      "versions": [
+        {
+          "version": 1,
+          "parent": null,
+          "source": "upload",
+          "chars": 317,
+          "created_at": "2026-12-09T07:14:21+00:00",
+          "score": 74,
+          "verdict": "pass",
+          "current": false
+        },
+        {
+          "version": 2,
+          "parent": 1,
+          "source": "manual",
+          "chars": 330,
+          "created_at": "2026-12-09T07:28:08+00:00",
+          "score": 74,
+          "verdict": "pass",
+          "current": true
+        }
+      ],
+      "retention": "ephemeral",
+      "_code": 200,
+      "_ms": 756
+    },
+    "edit_same": {
+      "ok": false,
+      "code": "CHAT_UNCHANGED",
+      "error": "内容和当前版一样，不用存新版本。",
+      "_code": 200,
+      "_ms": 770
+    },
+    "versions": {
+      "ok": true,
+      "doc_id": "542ec7879246",
+      "versions": [
+        {
+          "version": 1,
+          "parent": null,
+          "source": "upload",
+          "chars": 317,
+          "created_at": "2026-12-09T07:14:21+00:00",
+          "score": 74,
+          "verdict": "pass",
+          "current": false
+        },
+        {
+          "version": 2,
+          "parent": 1,
+          "source": "manual",
+          "chars": 330,
+          "created_at": "2026-12-09T07:28:08+00:00",
+          "score": 74,
+          "verdict": "pass",
+          "current": true
+        }
+      ]
+    },
+    "undo": {
+      "ok": true,
+      "version": 1,
+      "text": "姓名：李雷　电话：13800000000　邮箱：lilei@example.com\n教育背景：某大学 信息管理 本科 2019.09—2023.06 GPA 3.6/4.0\n工作经历：某某科技 产品运营 2023.07—至今\n- 负责会员体系运营，搭建分层召回机制，次月留存从 31% 提升到 44%\n- 参与订单模块重构，接口从 12 个减到 4 个，平均响应从 800ms 降到 210ms\n- 用 Python 写对账脚本，人工对账从每周 6 小时降到 40 分钟\n项目：会员权益配置平台，把权益规则从硬编码迁到配置中心，活动上线从 3 天缩短到 4 小时\n技能：SQL、Python、Axure、数据分析\n获奖：校级优秀毕业生",
+      "score": 74,
+      "message": "已撤回 v1。",
+      "versions": [
+        {
+          "version": 1,
+          "parent": null,
+          "source": "upload",
+          "chars": 317,
+          "created_at": "2026-12-09T07:14:21+00:00",
+          "score": 74,
+          "verdict": "pass",
+          "current": false
+        },
+        {
+          "version": 2,
+          "parent": 1,
+          "source": "manual",
+          "chars": 330,
+          "created_at": "2026-12-09T07:28:08+00:00",
+          "score": 74,
+          "verdict": "pass",
+          "current": true
+        }
+      ],
+      "_code": 200,
+      "_ms": 720
+    }
+  }
+}

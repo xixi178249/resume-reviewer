@@ -1,0 +1,890 @@
+{
+  "base": "https://resume-reviewer-x3pf.onrender.com",
+  "total": 28,
+  "failed": 12,
+  "rows": [
+    {
+      "check": "健康检查 200",
+      "ok": true,
+      "got": 200,
+      "want": ""
+    },
+    {
+      "check": "健康检查给 limits/thin",
+      "ok": true,
+      "got": {
+        "max_pages": 5,
+        "max_chars": 4500
+      },
+      "want": ""
+    },
+    {
+      "check": "空 body 被拒且有 code",
+      "ok": true,
+      "got": [
+        200,
+        {
+          "ok": false,
+          "error": "没有收到文件或文本"
+        }
+      ],
+      "want": ""
+    },
+    {
+      "check": "占位符被拒",
+      "ok": false,
+      "got": "TEXT_TOO_SHORT",
+      "want": "RESUME_TOO_THIN"
+    },
+    {
+      "check": "乱码被拒",
+      "ok": false,
+      "got": null,
+      "want": "RESUME_TOO_THIN"
+    },
+    {
+      "check": "乱码文案不再自相矛盾",
+      "ok": true,
+      "got": null,
+      "want": ""
+    },
+    {
+      "check": "完整简历提取成功",
+      "ok": true,
+      "got": "5b1c6cdb923748e0b8b9b74f2d58934a",
+      "want": ""
+    },
+    {
+      "check": "提取返回 chars",
+      "ok": true,
+      "got": 314,
+      "want": ""
+    },
+    {
+      "check": "未知行业不报错但给提示",
+      "ok": true,
+      "got": [
+        "行业「不存在的行业」不在配置里，已按通用权重评分。",
+        "规则引擎没找到可回指的问题（不是漏检：每条要点都有数字、结构也齐）。想要「有没有说服力」的判断，换大模型评审。",
+        "行业 '不存在的行业' 不在 config/rubric.yaml 的 industries 里，已按通用权重评分（报告"
+      ],
+      "want": ""
+    },
+    {
+      "check": "坏 session 有明确 code",
+      "ok": false,
+      "got": null,
+      "want": ""
+    },
+    {
+      "check": "规则引擎出分",
+      "ok": false,
+      "got": [
+        null,
+        null
+      ],
+      "want": ""
+    },
+    {
+      "check": "报告含五维表/ATS/追问",
+      "ok": false,
+      "got": [
+        "## 五维单项分",
+        "## 招聘系统（ATS）",
+        "## 面试官会怎么追问"
+      ],
+      "want": ""
+    },
+    {
+      "check": "报告含计分口径与保存方式",
+      "ok": false,
+      "got": "口径/留存",
+      "want": ""
+    },
+    {
+      "check": "按 id 取回报告 JSON",
+      "ok": false,
+      "got": [
+        200,
+        null
+      ],
+      "want": ""
+    },
+    {
+      "check": "下载 kind=md",
+      "ok": false,
+      "got": [
+        400,
+        "application/json; charset=utf-8",
+        0
+      ],
+      "want": ""
+    },
+    {
+      "check": "下载 kind=json",
+      "ok": false,
+      "got": [
+        400,
+        "application/json; charset=utf-8",
+        0
+      ],
+      "want": ""
+    },
+    {
+      "check": "下载 kind=docx",
+      "ok": false,
+      "got": [
+        400,
+        "application/json; charset=utf-8",
+        0
+      ],
+      "want": ""
+    },
+    {
+      "check": "下载 kind=exe",
+      "ok": true,
+      "got": [
+        400,
+        "application/json; charset=utf-8",
+        0
+      ],
+      "want": ""
+    },
+    {
+      "check": "历史 200 且是列表",
+      "ok": true,
+      "got": 200,
+      "want": ""
+    },
+    {
+      "check": "metrics 200",
+      "ok": true,
+      "got": 200,
+      "want": ""
+    },
+    {
+      "check": "/api/nope 是 JSON 404",
+      "ok": true,
+      "got": [
+        404,
+        "application/json; charset=utf-8"
+      ],
+      "want": ""
+    },
+    {
+      "check": "坏 JSON 有 400 且有提示",
+      "ok": true,
+      "got": [
+        400,
+        null
+      ],
+      "want": ""
+    },
+    {
+      "check": "假 Key 被识别且文案可读",
+      "ok": false,
+      "got": [
+        429,
+        "{'ok': False, 'code': 'RATE_LIMITED', 'error': '同一个 IP 每小时最多 10 次，约 57 分钟后再试'}"
+      ],
+      "want": ""
+    },
+    {
+      "check": "无 Key 也能开工作台（v2.6 起）",
+      "ok": true,
+      "got": [
+        200,
+        "{'ok': True, 'chat_id': 'c0d873497ab64548', 'doc_id': '542ec7879246', 'version': 1, 'chars': 317, 'name': '', 'mode': 'rules', 'retention': "
+      ],
+      "want": ""
+    },
+    {
+      "check": "pending 可用",
+      "ok": true,
+      "got": 200,
+      "want": ""
+    },
+    {
+      "check": "versions 可用",
+      "ok": true,
+      "got": 200,
+      "want": ""
+    },
+    {
+      "check": "text 可用",
+      "ok": true,
+      "got": 200,
+      "want": ""
+    },
+    {
+      "check": "坏 chat_id 有明确 code",
+      "ok": false,
+      "got": [
+        200,
+        "CHAT_EXPIRED"
+      ],
+      "want": ""
+    }
+  ],
+  "raw": {
+    "health": {
+      "path": "/api/health",
+      "method": "GET",
+      "code": 200,
+      "ms": 930,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": true,
+        "mock": false,
+        "version": "2.8.0",
+        "default_model": "deepseek-flash",
+        "default_base_url": "https://api.deepseek.com/v1",
+        "requires_user_key": true,
+        "engines": [
+          "llm",
+          "local-rules"
+        ],
+        "modes": [
+          "llm",
+          "local"
+        ],
+        "key_check": "/api/key/check",
+        "rubric_version": "v1.8",
+        "thin": {
+          "min_chars": 40,
+          "advisory_max": 120,
+          "max_questions": 4
+        },
+        "limits": {
+          "max_pages": 5,
+          "max_chars": 4500
+        },
+        "industries": [
+          {
+            "key": "default",
+            "label": "通用（不指定行业）",
+            "emphasis": "五维通用标准，不看行业偏好"
+          },
+          {
+            "key": "tech",
+            "label": "互联网/科技",
+            "emphasis": "项目影响力、技术关键词、GitHub、量化产出"
+          },
+          {
+            "key": "finance",
+            "label": "金融/银行",
+            "emphasis": "学历与资质、证书（CFA/FRM/CPA）、合规意识、稳定性"
+          },
+          {
+            "key": "soe",
+            "label": "国企/体制内",
+            "emphasis": "学历层次、专业对口、学生干部与党团经历、稳定性"
+          },
+          {
+            "key": "design",
+            "label": "设计/创意",
+            "emphasis": "作品集链接、审美与排版、工具链、项目类型跨度"
+          },
+          {
+            "key": "product",
+            "label": "产品/运营",
+            "emphasis": "数据驱动（DAU/留存/GMV）、从 0 到 1、方法论"
+          },
+          {
+            "key": "ai_product",
+            "label": "AI 产品/大模型应用",
+            "emphasis": "大模型落地经验、评测集与指标口径、从 0 到 1、可复现的实验记录"
+          },
+          {
+            "key": "education",
+            "label": "教育/培训",
+            "emphasis": "学历与教师资格、教学成果数据、课程研发"
+          },
+          {
+            "key": "medical",
+            "label": "医疗/医药",
+            "emphasis": "学历与执业资格、规培与论文、临床或科研数据"
+          },
+          {
+            "key": "game",
+            "label": "游戏",
+            "emphasis": "上线项目、引擎熟练度、品类理解"
+          },
+          {
+            "key": "retail",
+            "label": "零售/电商",
+            "emphasis": "GMV/SKU/转化率等运营数据、平台规则、活动策划"
+          },
+          {
+            "key": "gov",
+            "label": "政府/非营利",
+            "emphasis": "公文写作、政策理解、基层服务、组织协调"
+          }
+        ],
+        "allow_local_base": false,
+        "retention": "ephemeral",
+        "retention_notice": "公网版不留历史：报告只存在于当前运行进程，服务重启即清空。要留档请当场下载。",
+        "sse": true
+      },
+      "text": null
+    },
+    "extract_empty": {
+      "path": "/api/extract",
+      "method": "POST",
+      "code": 200,
+      "ms": 1140,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": false,
+        "error": "没有收到文件或文本"
+      },
+      "text": null
+    },
+    "extract_junk": {
+      "path": "/api/extract",
+      "method": "POST",
+      "code": 200,
+      "ms": 750,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": false,
+        "code": "TEXT_TOO_SHORT",
+        "error": "只提取到 4 字（低于 40 字），看不出是简历。请换一份文件，或直接粘贴正文（学校、经历、技能任意两块）。",
+        "chars": 4
+      },
+      "text": null
+    },
+    "extract_garbage": {
+      "path": "/api/extract",
+      "method": "POST",
+      "code": 200,
+      "ms": 690,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": true,
+        "session_id": "0abe216d524c4098ac43df977436935a",
+        "chars": 231,
+        "kind": "pasted-text",
+        "pages": 0,
+        "images_allowed": false,
+        "visual_available": false,
+        "ocr_used": false,
+        "preview": "asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm",
+        "resume_text": "asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm asdfghjkl qwertyuiop zxcvbnm",
+        "text_truncated": false,
+        "notes": [
+          "来自粘贴的文本"
+        ],
+        "runs": 0,
+        "prev": null
+      },
+      "text": null
+    },
+    "extract_full": {
+      "path": "/api/extract",
+      "method": "POST",
+      "code": 200,
+      "ms": 1670,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": true,
+        "session_id": "5b1c6cdb923748e0b8b9b74f2d58934a",
+        "chars": 314,
+        "kind": "pasted-text",
+        "pages": 0,
+        "images_allowed": false,
+        "visual_available": false,
+        "ocr_used": false,
+        "preview": "姓名：李雷 电话：[手机号已脱敏] 邮箱：l***i@example.com\n教育背景：某大学 信息管理 本科 2019.09—2023.06 GPA 3.6/4.0\n工作经历：某某科技 产品运营 2023.07—至今\n- 负责会员体系运营，搭建分层召回机制，次月留存从 31% 提升到 44%\n- 参与订单模块重构，接口从 12 个减到 4 个，平均响应从 800ms 降到 210ms\n- 用 Python 写对账脚本，人工对账从每周 6 小时降到 40 分钟\n项目：会员权益配置平台，把权益规则从硬编码迁到配置中心，活动上线从 3 天缩短到 4 小时\n技能：SQL、Python、Axure、数据分析\n获奖：校级优秀毕业生",
+        "resume_text": "姓名：李雷 电话：[手机号已脱敏] 邮箱：l***i@example.com\n教育背景：某大学 信息管理 本科 2019.09—2023.06 GPA 3.6/4.0\n工作经历：某某科技 产品运营 2023.07—至今\n- 负责会员体系运营，搭建分层召回机制，次月留存从 31% 提升到 44%\n- 参与订单模块重构，接口从 12 个减到 4 个，平均响应从 800ms 降到 210ms\n- 用 Python 写对账脚本，人工对账从每周 6 小时降到 40 分钟\n项目：会员权益配置平台，把权益规则从硬编码迁到配置中心，活动上线从 3 天缩短到 4 小时\n技能：SQL、Python、Axure、数据分析\n获奖：校级优秀毕业生",
+        "text_truncated": false,
+        "notes": [
+          "来自粘贴的文本"
+        ],
+        "runs": 0,
+        "prev": null
+      },
+      "text": null
+    },
+    "review_unknown_industry": {
+      "path": "/api/review",
+      "method": "POST",
+      "code": 200,
+      "ms": 1480,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": true,
+        "report": "# 简历评审 · resume\n\n岗位：产品运营　｜　2026-12-09 07:14\n\n> 评价标准：v1.8（同一套量表，与你用哪个 key、哪个模型无关）\n> 计分口径：通用权重（你选的「不存在的行业」不在配置里，已按通用算）；岗位对口 25% / 结果与影响 25% / 证据质量 20% / 结构 15% / 竞争力差异 15%\n> 保存方式：临时保存——服务重启即清空，要留档请当场下载 .md 或 .txt　报告另有 .json 原始结果可下载。\n\n## 结论：71 / 100　可投\n\n初筛 ✅ 过　面试 ✅ 过　格式未评（需要页面图）\n\n> 分数可信度：**还没有被人工作答验证过**（样本 8/60 份、独立打分者 0/2 人）。分数可以当参照，但不要当成准确率。\n\n> 规则引擎评测（未调用大模型）：71 分，2 条可机械确认的问题，先按下面第 1 条改；要语义级改写请用大模型模式\n\n## 五维单项分\n\n| 维度 | 本次得分 | 权重 | 折算分 | 这一维看什么 |\n| --- | --- | --- | --- | --- |\n| 岗位对口 | 4 | 25% | 20.0 | 岗位匹配度（经历是否对上 JD 的核心职责，而不是「专业名字像不像」） |\n| 结果与影响 | 4 | 25% | 20.0 | 结果与量化（是否说清结果、口径、归因，而不是只列做了什么） |\n| 证据质量 | 4 | 20% | 16.0 | 证据质量（每条结论能否回指原文与原始出处，而不是自评） |\n| 结构 | 3 | 15% | 9.0 | 结构与排版（分区、顺序、一页可读、机器可解析，而不是花哨） |\n| 竞争力差异 | 2 | 15% | 6.0 | 差异化竞争力（同岗人群里是否记得住，而不是堆砌荣誉） |\n\n> 复算：4×0.25×20 + 4×0.25×20 + 4×0.20×20 + 3×0.15×20 + 2×0.15×20 = 71.0 → 71 分（与你看到的总分一致）\n\n## 招聘系统（ATS）能不能读出来\n\n系统先读一遍，人再读一遍。下面按平台列它在意什么：✓ 16 条已满足、✗ 1 条没满足、? 3 条要你自己核；另有 10 条未评（未发送页面图）。\n> 未评（未发送页面图）10 条：版面、字体、留白这类检查得看到页面图才判得出，先记「未评」，不算进格式风险；平台列表里对应的版面条也标「判不出」，就是其中的几条，上面 ? 数不含它们。\n\n### 北森（校招/国企主流）\n\n> 先解析成字段再人工筛，段落缺起止年月会被并成一段\n\n- ✓ 已满足：每段经历都写起止年月（2024.09—2025.06），别只写「2024」\n- ✓ 已满足：用「教育经历 / 实习经历 / 项目经历 / 技能」四个标准标题\n- ✓ 已满足：手机和邮箱写在正文第一屏，别塞进页眉或图片\n- ? 判不出：单栏排版，不用表格分栏　——　见理由 [1]\n\n### Moka（互联网/中型公司主流）\n\n> 强依赖标准章节名分组，自定义标题会掉进「其他」\n\n- ✓ 已满足：段落标题用标准名，「我的经历」「关于我」会被归到其他\n- ✓ 已满足：起止年月完整，缺了整段可能识别不出\n- ✓ 已满足：岗位关键词写进正文，别只写在「自我评价」里\n- ? 判不出：单栏排版　——　见理由 [1]\n\n### 智联招聘\n\n> 平台内是表单字段，上传附件只作补充，筛选看表单\n\n- ? 判不出：平台内表单逐项单独填满，别只传附件　——　见理由 [2]\n- ? 判不出：表单与附件写一致（时间/公司名/岗位名差一个字就对不上）　——　见理由 [2]\n- ✓ 已满足：岗位关键词在正文与表单里都出现\n\n### 前程无忧\n\n> 以关键词检索为主，附件解析容错低\n\n- ✓ 已满足：岗位关键词出现在正文，别指望系统认同义词\n- ✓ 已满足：手机和邮箱在正文里可直接复制\n- ? 判不出：单栏，避开表格与文本框　——　见理由 [1]\n\n### 实习僧 / 牛客\n\n> 学生简历为主，附件 PDF 直接看，关键词命中影响推荐\n\n- ✓ 已满足：一页以内（学生简历超过一页，前两屏就被刷完）\n- ✓ 已满足：技能用岗位词写（「SQL」不写「数据库语言」）\n- ✓ 已满足：教育、实习、项目、技能四块齐全\n\n### 猎聘\n\n> 中高端岗位为主，经历连续性看得比关键词重\n\n- ✓ 已满足：起止年月连续，空档要有交代\n- ✓ 已满足：标准章节标题\n- ✓ 已满足：岗位关键词与职级词（实习/校招）写清\n\n### Workday / Greenhouse（海外投递）\n\n> 强结构化录入：日期格式、单栏、无页眉页脚\n\n- ✗ 没满足：日期写成 MM/YYYY（09/2024），别写「2024年9月」　——　见理由 [3]\n- ? 判不出：单栏，无页眉页脚，无星级/评分条　——　见理由 [1]\n- ? 判不出：文件名用英文，不用中文和空格（Li_Lei_Resume.pdf）　——　见理由 [4]\n- ✓ 已满足：联系方式在正文首屏\n\n> 理由说明：\n> 1) 版面（分栏、表格、页眉页脚）在正文里看不到，要打开文件或看截图才判得出\n> 2) 这是投递页面上的字段，只能你本人在平台上逐项核对\n> 3) 日期格式不是 MM/YYYY（「2024年9月」这类写法，按固定格式解析的系统可能读不到）\n> 4) 文件名不在正文里\n\n> 这些是公开信息与实测经验的总结，**不是任何平台的官方文档**；平台规则会变，最终以你在投递页面看到的预览为准。\n\n## 2 条可以直接替换的写法\n\n**1. 经历**\n\n- 原来：`项目：会员权益配置平台，把权益规则从硬编码迁到配置中心，活动上线从 3 天缩短到 4 小时`\n- 改成：`项目：会员权益配置平台。权益规则从硬编码迁到配置中心，活动上线从 3 天缩短到 4 小时。`\n- 还需要你补一句：\n  - 如果面试官追问这一条，你能说清自己具体做了哪一步吗？\n- 为什么：「把 X 从 A 降到 B」是聊天口气；去掉「把」，结果单独成句，事实一个字没改，扫读时一眼落在数字上\n\n**2. 经历**\n\n- 原来：`- 参与订单模块重构，接口从 12 个减到 4 个，平均响应从 800ms 降到 210ms`\n- 改成：`参与订单模块重构。接口从 12 个减到 4 个，平均响应从 800ms 降到 210ms。`\n- 还需要你补一句：\n  - 这件事里哪部分是你独立完成的，哪部分是你配合别人做的？\n  - 这段经历持续了多久，大概占你多少时间？\n  - 如果面试官追问这一条，你能说清自己具体做了哪一步吗？\n- 为什么：把结果分句单独成句，扫读第一眼就落在结果上；字一个没改，只改了断句\n\n## 可直接复制的改写片段（按简历顺序）\n\n```\n参与订单模块重构。接口从 12 个减到 4 个，平均响应从 800ms 降到 210ms。\n项目：会员权益配置平台。权益规则从硬编码迁到配置中心，活动上线从 3 天缩短到 4 小时。\n```\n\n> 这里只是可安全直接复制的改写片段，不是完整简历。需确认事实、只截取了原句一部分或读不通的条目没有放进来。\n\n## 面试官会怎么追问\n\n> 下面第 1 条是中等：这一条答不上来，别的准备也白搭。\n\n**1. 追问点**　`工作经历：某某科技 产品运营 2023.07—至今`　（中等）\n\n- 他会问：这段里哪一部分是你独立负责的？做到什么程度？\n- 怎么准备：准备一句能落到动作和产出的话：你负责的模块、你做的判断、换成别人接手会差在哪；再补一句结果是怎么被看见的（上线时间、谁在用、数据在哪看）。\n- 答错的样子：全程用「我们」，被问「具体你做了什么」时开始描述团队流程。\n\n## 今天先做这一件事\n\n**把获奖/证书/开源作品的名称和年份补全，别只写「多次获奖」**\n\n约 10 分钟。做完这一步，再考虑其它 2 条。\n\n## 投递前自己核对\n\n- 逐条回答每条改写下面的追问，确认句子里的数字与结果都是你本人做过的\n- 确认联系方式与投递渠道一致，邮箱别写成学校临时邮箱\n\n> 自检提示（不影响阅读）：行业「不存在的行业」不在配置里，已按通用权重评分。；规则引擎没找到可回指的问题（不是漏检：每条要点都有数字、结构也齐）。想要「有没有\n\n---\n\n> 完整结构化结果（含每维细项、可直接核对）：页面上点「下载 .json」。\n\n处理说明：来自粘贴的文本",
+        "paste": "参与订单模块重构。接口从 12 个减到 4 个，平均响应从 800ms 降到 210ms。\n项目：会员权益配置平台。权益规则从硬编码迁到配置中心，活动上线从 3 天缩短到 4 小时。",
+        "name": "resume",
+        "review_id": "b7638890559a4182825e8167afcb4aba",
+        "score": 71,
+        "verdict": "pass",
+        "gates": {
+          "hr": true,
+          "interview": true
+        },
+        "format": "risky",
+        "format_label": "格式未评（需要页面图）",
+        "format_known": false,
+        "delta": null,
+        "comparison_note": "",
+        "prev": null,
+        "compare": null,
+        "engine": "local-rules",
+        "model": "local-rules",
+        "industry": "不存在的行业",
+        "mode": "local",
+        "rubric_version": "v1.8",
+        "weights": {
+          "role_fit": 0.25,
+          "impact": 0.25,
+          "evidence_quality": 0.2,
+          "structure": 0.15,
+          "competitiveness": 0.15
+        },
+        "errors": [],
+        "warnings": [
+          "行业「不存在的行业」不在配置里，已按通用权重评分。",
+          "规则引擎没找到可回指的问题（不是漏检：每条要点都有数字、结构也齐）。想要「有没有说服力」的判断，换大模型评审。",
+          "行业 '不存在的行业' 不在 config/rubric.yaml 的 industries 里，已按通用权重评分（报告里会显示「行业未识别」）"
+        ],
+        "filtered": 0,
+        "visual_used": false,
+        "ocr_used": false,
+        "scores": [
+          71
+        ],
+        "quality": {
+          "eligible": true,
+          "gate_version": "v1",
+          "filtered_count": 0,
+          "warning_count": 2
+        }
+      },
+      "text": null
+    },
+    "review_bad_session": {
+      "path": "/api/review",
+      "method": "POST",
+      "code": 200,
+      "ms": 790,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": false,
+        "error": "会话已过期，请重新上传简历"
+      },
+      "text": null
+    },
+    "review_ok": {
+      "path": "/api/review",
+      "method": "POST",
+      "code": 429,
+      "ms": 940,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": false,
+        "error": "同一个 IP 每小时最多 20 次，约 58 分钟后再试"
+      },
+      "text": null
+    },
+    "report": {
+      "path": "/api/report?id=None",
+      "method": "GET",
+      "code": 200,
+      "ms": 1000,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": false,
+        "error": "记录 ID 不对"
+      },
+      "text": null
+    },
+    "download_md": {
+      "path": "/api/download?id=None&kind=md",
+      "method": "GET",
+      "code": 400,
+      "ms": 900,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": false,
+        "error": "记录 ID 不对"
+      },
+      "text": null
+    },
+    "download_json": {
+      "path": "/api/download?id=None&kind=json",
+      "method": "GET",
+      "code": 400,
+      "ms": 850,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": false,
+        "error": "记录 ID 不对"
+      },
+      "text": null
+    },
+    "download_docx": {
+      "path": "/api/download?id=None&kind=docx",
+      "method": "GET",
+      "code": 400,
+      "ms": 960,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": false,
+        "error": "记录 ID 不对"
+      },
+      "text": null
+    },
+    "download_exe": {
+      "path": "/api/download?id=None&kind=exe",
+      "method": "GET",
+      "code": 400,
+      "ms": 820,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": false,
+        "error": "记录 ID 不对"
+      },
+      "text": null
+    },
+    "history": {
+      "path": "/api/history",
+      "method": "GET",
+      "code": 200,
+      "ms": 760,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": true,
+        "items": [
+          {
+            "review_id": "b7638890559a4182825e8167afcb4aba",
+            "name": "resume",
+            "created_at": "2026-12-09 07:14:10",
+            "ts": "2026-12-09 07:14:10",
+            "score": 71,
+            "verdict": "pass",
+            "job": "产品运营",
+            "jd_provided": false,
+            "has_report": true,
+            "preview_available": true,
+            "legacy": false,
+            "legacy_runs": null,
+            "visual": false,
+            "repeat": 1
+          },
+          {
+            "review_id": "6ae3146bb6b940a399a67874ed2e7dd8",
+            "name": "resume",
+            "created_at": "2026-12-09 07:11:21",
+            "ts": "2026-12-09 07:11:21",
+            "score": 64,
+            "verdict": "borderline",
+            "job": "产品经理实习",
+            "jd_provided": false,
+            "has_report": true,
+            "preview_available": true,
+            "legacy": false,
+            "legacy_runs": null,
+            "visual": false,
+            "repeat": 1
+          },
+          {
+            "review_id": "eb4e722c94f44cd49e319d3765e53efa",
+            "name": "resume",
+            "created_at": "2026-12-09 07:11:19",
+            "ts": "2026-12-09 07:11:19",
+            "score": 62,
+            "verdict": "borderline",
+            "job": "产品经理实习",
+            "jd_provided": false,
+            "has_report": true,
+            "preview_available": true,
+            "legacy": false,
+            "legacy_runs": null,
+            "visual": false,
+            "repeat": 1
+          },
+          {
+            "review_id": "2c3d1ff3efbf41c290314e07517bbfc9",
+            "name": "resume",
+            "created_at": "2026-12-09 07:11:18",
+            "ts": "2026-12-09 07:11:18",
+            "score": 64,
+            "verdict": "borderline",
+            "job": "产品经理实习",
+            "jd_provided": false,
+            "has_report": true,
+            "preview_available": true,
+            "legacy": false,
+            "legacy_runs": null,
+            "visual": false,
+            "repeat": 1
+          },
+          {
+            "review_id": "5341411a3414492ea1c521909741161a",
+            "name": "resume",
+            "created_at": "2026-12-09 07:11:16",
+            "ts": "2026-12-09 07:11:16",
+            "score": 64,
+            "verdict": "borderline",
+            "job": "产品经理实习",
+            "jd_provided": false,
+            "has_report": true,
+            "preview_available": true,
+            "legacy": false,
+            "legacy_runs": null,
+            "visual": false,
+            "repeat": 1
+          }
+        ],
+        "retention": "ephemeral",
+        "notice": "公网版不留历史：报告只存在于当前运行进程，服务重启即清空。要留档请当场下载。"
+      },
+      "text": null
+    },
+    "metrics": {
+      "path": "/api/metrics",
+      "method": "GET",
+      "code": 200,
+      "ms": 690,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": true,
+        "ready": false,
+        "reasons": [
+          "数据集 8 份 < 目标 60 份",
+          "真实简历 8 份 < 目标 60 份",
+          "heldout 0 份 < 目标 18 份",
+          "独立标注者 0 人 < 2 人（双人盲评是硬要求）",
+          "真实简历里已标注 0 份 < 目标 60 份",
+          "heldout 尚未做最终验收（未加 --allow-heldout）"
+        ],
+        "counts": {
+          "dataset_size": 8,
+          "dataset_target": 60,
+          "heldout_size": 0,
+          "heldout_target": 18,
+          "reviewers": 0,
+          "annotated_samples": 0,
+          "evaluated_samples": 0
+        },
+        "thresholds": {
+          "mae_max": 8,
+          "kappa_min": 0.6,
+          "repeat_spread_max": 6
+        },
+        "checked_at": "2026-12-09 07:14",
+        "metrics": {
+          "n": 0,
+          "mae": null,
+          "mae_ci95": null,
+          "pearson": null,
+          "spearman": null,
+          "kappa_verdict": null,
+          "qwk": null,
+          "within5": null,
+          "within10": null
+        },
+        "closure": {
+          "status": "insufficient_data",
+          "reason": "还没有任何一次「先评过、后来又传了新版本」的记录，落实率暂时算不出来",
+          "min_pairs": 10,
+          "reports_with_meta": 0,
+          "rewrites_total": 0,
+          "decided": 0,
+          "apply_rate": null,
+          "applied": 0,
+          "untouched": 0,
+          "changed": 0,
+          "unknown": 0,
+          "by_engine": {},
+          "excluded_engines": [
+            "local-rules"
+          ]
+        },
+        "requests": {
+          "requests_total": 9,
+          "review_ok": 6,
+          "review_failed": 3,
+          "fail_rate": 0.333,
+          "refusal_rate": 0.0,
+          "latency_ms": {
+            "p50": 480,
+            "p90": 882,
+            "p95": 1045,
+            "max": 1208
+          },
+          "stage_ms": {
+            "desensitize": {
+              "p50": 0,
+              "p95": 0,
+              "n": 5
+            },
+            "format": {
+              "p50": 0,
+              "p95": 0,
+              "n": 5
+            },
+            "check": {
+              "p50": 3,
+              "p95": 3,
+              "n": 5
+            },
+            "render": {
+              "p50": 503,
+              "p95": 1073,
+              "n": 5
+            }
+          },
+          "tokens": null,
+          "engines": {
+            "local-rules": 8,
+            "none": 1
+          },
+          "uptime_s": 243,
+          "window": "本次进程（服务重启清零）"
+        }
+      },
+      "text": null
+    },
+    "api404": {
+      "path": "/api/nope",
+      "method": "GET",
+      "code": 404,
+      "ms": 730,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": false,
+        "error": "not found"
+      },
+      "text": null
+    },
+    "bad_json": {
+      "path": "/api/extract",
+      "method": "POST",
+      "code": 400,
+      "ms": 750,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": false,
+        "error": "请求体不是合法 JSON"
+      },
+      "text": null
+    },
+    "keycheck_bad": {
+      "path": "/api/key/check",
+      "method": "POST",
+      "code": 429,
+      "ms": 770,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": false,
+        "code": "RATE_LIMITED",
+        "error": "同一个 IP 每小时最多 10 次，约 57 分钟后再试"
+      },
+      "text": null
+    },
+    "chat_nokey": {
+      "path": "/api/chat/start",
+      "method": "POST",
+      "code": 200,
+      "ms": 860,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": true,
+        "chat_id": "c0d873497ab64548",
+        "doc_id": "542ec7879246",
+        "version": 1,
+        "chars": 317,
+        "name": "",
+        "mode": "rules",
+        "retention": "ephemeral",
+        "retention_notice": "公网版不留历史：报告只存在于当前运行进程，服务重启即清空。要留档请当场下载。",
+        "rubric": "v1.8",
+        "carried_review": false,
+        "versions": [
+          {
+            "version": 1,
+            "parent": null,
+            "source": "upload",
+            "chars": 317,
+            "created_at": "2026-12-09T07:14:21+00:00",
+            "score": 74,
+            "verdict": "pass",
+            "current": true
+          }
+        ]
+      },
+      "text": null
+    },
+    "chat_pending": {
+      "path": "/api/chat/pending?chat_id=c0d873497ab64548",
+      "method": "GET",
+      "code": 200,
+      "ms": 1100,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": true,
+        "patches": [],
+        "message": "",
+        "retention": "ephemeral"
+      },
+      "text": null
+    },
+    "chat_versions": {
+      "path": "/api/chat/versions?chat_id=c0d873497ab64548",
+      "method": "GET",
+      "code": 200,
+      "ms": 790,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": true,
+        "doc_id": "542ec7879246",
+        "versions": [
+          {
+            "version": 1,
+            "parent": null,
+            "source": "upload",
+            "chars": 317,
+            "created_at": "2026-12-09T07:14:21+00:00",
+            "score": 74,
+            "verdict": "pass",
+            "current": true
+          }
+        ]
+      },
+      "text": null
+    },
+    "chat_text": {
+      "path": "/api/chat/text?chat_id=c0d873497ab64548",
+      "method": "GET",
+      "code": 200,
+      "ms": 750,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": true,
+        "version": 1,
+        "text": "姓名：李雷　电话：13800000000　邮箱：lilei@example.com\n教育背景：某大学 信息管理 本科 2019.09—2023.06 GPA 3.6/4.0\n工作经历：某某科技 产品运营 2023.07—至今\n- 负责会员体系运营，搭建分层召回机制，次月留存从 31% 提升到 44%\n- 参与订单模块重构，接口从 12 个减到 4 个，平均响应从 800ms 降到 210ms\n- 用 Python 写对账脚本，人工对账从每周 6 小时降到 40 分钟\n项目：会员权益配置平台，把权益规则从硬编码迁到配置中心，活动上线从 3 天缩短到 4 小时\n技能：SQL、Python、Axure、数据分析\n获奖：校级优秀毕业生",
+        "score": 74,
+        "verdict": "pass",
+        "applied_patch_ids": [],
+        "fills": {}
+      },
+      "text": null
+    },
+    "chat_bad_id": {
+      "path": "/api/chat/pending?chat_id=deadbeefdeadbeef",
+      "method": "GET",
+      "code": 200,
+      "ms": 780,
+      "ctype": "application/json; charset=utf-8",
+      "json": {
+        "ok": false,
+        "code": "CHAT_EXPIRED",
+        "error": "会话已过期，重新上传简历再开。"
+      },
+      "text": null
+    }
+  }
+}

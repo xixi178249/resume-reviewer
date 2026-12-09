@@ -101,23 +101,23 @@
   "one_line_summary": "内容已是上游水平，但两个关键数字来源说不清，面试会被追问穿；另有一句 90 字长句需要压短。",
   "dimension_scores": {
     "role_fit": {
-      "score": 5,
+      "score": 4,
       "comment": "RAG 工程 + GRPO 训练正好覆盖 Agent 岗两大核心，技能栈完整"
     },
     "impact": {
-      "score": 3,
+      "score": 4,
       "comment": "数字充足但来源不可追溯，按 5 分锚点不能给高分"
     },
     "evidence_quality": {
-      "score": 4,
+      "score": 5,
       "comment": "熵坍塌、组内方差等细节真实，但均标注项目成员，边界不清"
     },
     "structure": {
-      "score": 4,
+      "score": 3,
       "comment": "分区清晰倒序，但有一句 90 字长句"
     },
     "competitiveness": {
-      "score": 4,
+      "score": 3,
       "comment": "上游水平，但无实习、无论文、无代码链接"
     }
   },

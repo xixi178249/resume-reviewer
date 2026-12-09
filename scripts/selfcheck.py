@@ -339,9 +339,9 @@ def probe_rules(card: Card, base: str, ctx: dict) -> None:
     card.add("F8.2", "规则公开", "页面里的门槛数字与配置一致（不是手抄）",
              "PASS" if nums else "FAIL",
              f"配置 {thin['min_chars']}/{thin['advisory_max']} 字，页面{'有' if nums else '缺'}")
-    card.add("F8.3", "规则公开", "平台层与分数段也公开",
-             "PASS" if "9.2 平台层" in text and "分数段" in text else "FAIL",
-             "9.2 平台层 + 分数段表都在")
+    card.add("F8.3", "规则公开", "正文上限、平台层与分数段都公开",
+             "PASS" if ("9.2" in text and "9.3 平台层" in text and "分数段" in text) else "FAIL",
+             "9.2 正文上限 + 9.3 平台层 + 分数段表都在")
 
 
 def probe_trust(card: Card, base: str, ctx: dict) -> None:

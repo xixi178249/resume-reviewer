@@ -1060,7 +1060,7 @@ def review_text(text: str, job: str = "", jd: str = "", image_known: bool = Fals
     import quality_gate
 
     doc = build(text, job, jd, image_known=image_known, industry=industry)
-    gate = quality_gate.evaluate(doc, text)
+    gate = quality_gate.evaluate(doc, text, industry=industry)
     return doc, gate
 
 

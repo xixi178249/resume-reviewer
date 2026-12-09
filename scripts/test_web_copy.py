@@ -624,6 +624,48 @@ class KeepaliveCopyTest(unittest.TestCase):
         text = wf.read_text(encoding="utf-8")
         self.assertIn("*/10 * * * *", text, "保活间隔必须是 10 分钟（Render 休眠门槛 15 分钟）")
         self.assertIn("/api/health", text, "保活要打 /api/health")
+        # 保活会跑，但平台会推迟（实测两次间隔超过 20 分钟），文案不能写成「热的」
+        self.assertNotIn("多数时候是热的", page, "保活会被平台推迟，别承诺「多数时候是热的」")
+        self.assertIn("本机跑没有这一步", page, "页脚要给出「本机不受影响」的出路")
+
+
+class MobileLayoutTest(unittest.TestCase):
+    """手机端 390px 能不能用：三栏挤成 576px、按钮被标题盖住，实测踩过。"""
+
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def setUp(self):
+        self.chat = (self.ROOT / "web" / "chat.html").read_text(encoding="utf-8")
+        self.index = (self.ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+    def test_chat_has_single_column_breakpoint(self):
+        self.assertRegex(self.chat, r"@media\s*\(max-width:\s*920px\)",
+                         "缺少手机断点：三栏在 390px 上会撑到 576px")
+        start = re.search(r"@media\s*\(max-width:\s*920px\)", self.chat).start()
+        block = self.chat[start:start + 1200]
+        self.assertIn("grid-template-columns:1fr", block.replace(" ", ""),
+                      "手机断点里必须把 .app 改成单列")
+        self.assertIn("position:static", block.replace(" ", ""),
+                      "手机断点里 header 不能 sticky（会盖住下面的按钮）")
+
+    def test_sidebar_footer_font_is_readable(self):
+        m = re.search(r"\.side-foot\{[^}]*\}", self.index)
+        self.assertIsNotNone(m, "找不到 .side-foot 规则")
+        self.assertIn("font-size:12px", m.group(0), "页脚字号不能低于 12px（实测 11.5px）")
+
+
+class RulesLimitDisclosureTest(unittest.TestCase):
+    """页面上拦得住 4500 字，规则页就必须写清这个数——否则用户以为是自己写错了。"""
+
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def test_rules_page_states_the_cap(self):
+        html = rules_page.render()
+        lim = rubric.limits()
+        self.assertIn(str(lim["max_chars"]), html, f"规则页要写出 {lim['max_chars']} 字上限")
+        self.assertIn(f"{lim['max_pages']} 页", html, "规则页要写出页数上限")
+        self.assertIn("9.2", html)
+        self.assertNotIn("<h2>9.2 平台层", html, "9.2 是正文上限，平台层应是 9.3（h3）")
 
 
 if __name__ == "__main__":

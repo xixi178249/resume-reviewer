@@ -343,6 +343,7 @@ def run_reviews(
     dump: Path | None = None,
     resume: str = "",
     config: run_eval.LLMConfig | None = None,
+    industry: str = "",
 ):
     """跑 N 次，只从通过质量门禁的候选里取「分数中位」的那一份。
 
@@ -385,7 +386,7 @@ def run_reviews(
             failures.append(str(exc))
             continue
 
-        quality = quality_gate.evaluate(raw, resume)
+        quality = quality_gate.evaluate(raw, resume, industry=industry)
         if quality["eligible"]:
             candidates.append((quality["doc"], quality))
         else:
@@ -400,7 +401,10 @@ def run_reviews(
         raise RuntimeError(f"多次调用都失败了，检查网络或模型额度：{detail}")
 
     candidates.sort(key=lambda pair: pair[0].get("overall_score") or 0)
-    doc, quality = candidates[len(candidates) // 2]
+    # 偶数个候选没有真正的中位数。旧写法 candidates[len//2] 取的是**上中位**，
+    # 2 次采样时等于永远挑高的那个——等于把模型抖动当成水平往上抬。
+    # 取较低的那个：宁可低估，也不要让「多跑一次」这件事本身给分数加分。
+    doc, quality = candidates[(len(candidates) - 1) // 2]
     scores = [pair[0].get("overall_score") for pair in candidates]
     return doc, scores, quality
 
@@ -462,7 +466,15 @@ def _dimension_section(doc: dict) -> list[str]:
     dims = doc.get("dimension_scores") or {}
     try:
         names = rubric.dimensions()
-        weights = check_output.weights_of(doc)
+        # 门禁写下的 weights_used 是「算总分时真正用的那一套」，优先读它：
+        # 报告复算与总分必须同源，不能再各自按 doc["industry"] 查一次配置
+        # （那正是 v2.8.0「41 分 vs 复算 42」的成因）。
+        wu = doc.get("weights_used")
+        weights = (
+            {k: float(v) for k, v in wu.items()}
+            if isinstance(wu, dict) and set(wu) == set(names)
+            else check_output.weights_of(doc)
+        )
     except Exception:  # noqa: BLE001  配置坏了也不能把整份报告弄没
         return []
 
@@ -501,10 +513,10 @@ def _dimension_section(doc: dict) -> list[str]:
         if rounded == overall:
             compare = "与你看到的总分一致"
         else:
-            compare = (f"与你看到的总分不一致（差了 {abs(rounded - overall)} 分，"
-                       "请以下载的 JSON 为准）")
+            compare = (f"与你看到的总分不一致（差了 {abs(rounded - overall)} 分；"
+                       "这份结果请以 .json 为准并向我们报告）")
     else:
-        compare = "与你看到的总分不一致（总分缺失或不是整数，请以下载的 JSON 为准）"
+        compare = "与你看到的总分不一致（总分缺失或不是整数，请以 .json 为准）"
     L.append(f"> 复算：{parts} = {total:.1f} → {rounded} 分（{compare}）")
     L.append("")
     return L
@@ -643,7 +655,9 @@ def render(
     if scores and len(scores) > 1:
         uniq = sorted(x for x in scores if isinstance(x, int))
         if uniq and uniq[0] != uniq[-1]:
-            spread = f"　（{len(uniq)} 次：{'/'.join(map(str, uniq))}，取中位）"
+            # 偶数次采样没有中位数，写「取较低者」比写「取中位」诚实
+            how = "取中位" if len(uniq) % 2 == 1 else "取较低者"
+            spread = f"　（{len(uniq)} 次：{'/'.join(map(str, uniq))}，{how}）"
     trend = ""
     if isinstance(delta, int) and delta != 0:
         trend = f"　（比上次 {'+' if delta > 0 else ''}{delta}）"

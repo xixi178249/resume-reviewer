@@ -203,6 +203,28 @@ class QuotaOverrideTest(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("每小时最多 3 次", why)
 
+    def test_extract_and_review_use_separate_buckets(self):
+        """提取是本机解析、不花钱；它不该把评审额度吃掉（实测踩过）。"""
+        ip = "203.0.113.88"
+        for _ in range(3):
+            self.assertTrue(
+                server.allow_request(ip, 1, limit=3, daily=0, bucket="extract")[0])
+        # 提取打满，评审仍然可用
+        self.assertTrue(
+            server.allow_request(ip, 1, limit=3, daily=0, bucket="review")[0])
+        ok, why = server.allow_request(ip, 1, limit=3, daily=0, bucket="extract")
+        self.assertFalse(ok)
+        self.assertIn("提取", why)          # 说清是哪个桶满了
+        self.assertIn("3", why)
+
+    def test_rate_limit_message_names_review(self):
+        ip = "203.0.113.89"
+        for _ in range(2):
+            server.allow_request(ip, 1, limit=2, daily=0)
+        ok, why = server.allow_request(ip, 1, limit=2, daily=0)
+        self.assertFalse(ok)
+        self.assertIn("评审", why)
+
     def test_daily_zero_disables_site_quota(self):
         ip = "203.0.113.79"
         for _ in range(5):

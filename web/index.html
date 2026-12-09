@@ -79,7 +79,7 @@
     background:transparent;color:#cbd5e1;font-size:18px;cursor:pointer}
   .hist-close:hover{background:rgba(255,255,255,.06)}
   .hist-sheet .hist{margin:0;min-height:0;display:flex;flex:1;flex-direction:column;gap:4px;overflow:auto}
-  .side-foot{flex:0 0 auto;font-size:11.5px;color:#6f80a0;border-top:1px solid rgba(255,255,255,.07);
+  .side-foot{flex:0 0 auto;font-size:12px;color:#8090aa;border-top:1px solid rgba(255,255,255,.07);
     padding:12px 6px 2px;line-height:1.7;display:flex;flex-direction:column;gap:3px}
   .side-foot b{color:#a9b8d0;font-weight:500}
   .side-nav{display:flex;flex-direction:column;gap:4px;flex:0 0 auto}
@@ -577,7 +577,7 @@
         <a href="/privacy" target="_blank" rel="noopener">隐私</a>
         <a href="/changelog" target="_blank" rel="noopener">更新日志</a></div>
       <div class="foot-ver" id="footVer">__VERSION_LABEL__</div>
-      <div class="foot-cold" id="coldNote">在线版跑在免费实例上：闲置会休眠，唤醒约 1 分钟（已配每 10 分钟保活，多数时候是热的）。本机跑没有这一步。</div>
+      <div class="foot-cold" id="coldNote">在线版跑在免费实例上：闲置约 15 分钟会休眠。我们配了保活，但平台会把定时任务往后推（实测两次间隔可能超过 20 分钟），所以偶尔第一次打开要等 15~60 秒；刷新一次通常就好了。本机跑没有这一步。</div>
     </div>
   </aside>
 

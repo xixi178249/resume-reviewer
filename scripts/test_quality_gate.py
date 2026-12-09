@@ -52,9 +52,10 @@ class QualityGateTest(unittest.TestCase):
         doc["verdict"] = "reject"
         q = quality_gate.evaluate(doc, RESUME)
         self.assertTrue(q["eligible"], q["blockers"])
-        # 超出 ±2 允许范围后由维度分重算：80 -> strong_pass
-        self.assertEqual(q["doc"]["overall_score"], 80)
-        self.assertEqual(q["doc"]["verdict"], "strong_pass")
+        # 门禁一律按维度分重算：示例输出的维度分 = 78，所以 99 会被改回 78，
+        # 而不是旧行为里的「保留在 ±2 容差内」。容差会让报告出现 41 vs 42。
+        self.assertEqual(q["doc"]["overall_score"], 78)
+        self.assertEqual(q["doc"]["verdict"], "pass")
         self.assertIn("SCORE_RECALCULATED", codes(q["warnings"]))
         self.assertIn("VERDICT_RECALCULATED", codes(q["warnings"]))
 
@@ -188,14 +189,31 @@ class CandidateSelectionTest(unittest.TestCase):
         }]
         good_low = self._doc_with_score(78)
         good_high = self._doc_with_score(80)
-        with mock.patch.object(
-            review.run_eval, "call_llm", side_effect=[bad, good_low, good_high]
-        ):
+
+        # 门禁现在一律用维度分重算总分（98 行处的道理：容差会让报告自相矛盾），
+        # 所以这里的候选分数在进入选择之前就被抹平。选择策略要单独测：
+        # 用一个只回显 doc 的门禁替身，把「78/80 两个合格候选」原样送进选择器。
+        def fake_evaluate(doc, resume_text, industry=""):
+            if doc.get("hard_blockers"):
+                p = quality_gate.Problem(
+                    "FACT", quality_gate.BLOCKER, "事实回指不存在", "hard_blockers"
+                )
+                return {"eligible": False, "doc": doc, "blockers": [p.as_dict()],
+                        "warnings": [], "problems": [p.as_dict()], "stats": {}}
+            return {"eligible": True, "doc": doc, "blockers": [],
+                    "warnings": [], "problems": [], "stats": {}}
+
+        with mock.patch.object(review.quality_gate, "evaluate", side_effect=fake_evaluate), \
+                mock.patch.object(
+                    review.run_eval, "call_llm", side_effect=[bad, good_low, good_high]
+                ):
             doc, scores, quality = review.run_reviews(
                 "prompt", [], 3, resume=RESUME
             )
         self.assertEqual(scores, [78, 80])
-        self.assertEqual(doc["overall_score"], 80)
+        # 偶数个候选没有中位数：取较低者。旧写法取上中位（80），等于让「多跑一次」
+        # 本身给分数加分——同一份简历跑两次比跑一次高一两分，这不是稳定，是偏差。
+        self.assertEqual(doc["overall_score"], 78)
         self.assertTrue(quality["eligible"])
 
     def test_no_eligible_candidate_raises_gate_error(self) -> None:
@@ -529,7 +547,12 @@ class ExtractPayloadTest(unittest.TestCase):
 
     def test_wrapped_text_value_is_unwrapped(self) -> None:
         # PowerShell 的 ConvertTo-Json 会把字符串序列化成 {"value": "..."}
-        res = server.api_extract({"name": "x.txt", "text": {"value": "简历正文" * 40}})
+        # 注意别用「简历正文」×40 这种重复串当样本：v2.8.1 起导入阶段就会把
+        # 复读机式的文本判成乱码（TEXT_UNREADABLE），那是期望行为。
+        text = ("负责会员体系的日常运营，搭建积分与等级两块能力，把兑换流程从三天缩短到两小时。"
+                "参与订单模块重构，接口从 12 个减到 4 个，平均响应时间从 800ms 降到 210ms。"
+                "熟悉 SQL 与 Excel，做过 2000 份问卷的数据清洗。")
+        res = server.api_extract({"name": "x.txt", "text": {"value": text}})
         self.assertTrue(res["ok"], res)
         self.assertGreaterEqual(res["chars"], 80)
 

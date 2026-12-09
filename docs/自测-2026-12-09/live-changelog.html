@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>更新日志 · 简历评审助手</title>
+<style>
+:root{--fg:#1f2328;--muted:#5b6470;--line:#e3e6ea;--bg:#fff;--soft:#f6f7f9;--accent:#0b63c5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--soft);color:var(--fg);
+  font:15px/1.9 system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",
+  "Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+main{max-width:880px;margin:24px auto 64px;background:var(--bg);border:1px solid var(--line);
+  border-radius:12px;padding:28px 32px}
+h1{font-size:24px;margin:0 0 6px;font-weight:700}
+h2{font-size:17px;margin:26px 0 8px;font-weight:700}
+.lead{color:var(--muted);margin:0 0 18px}
+ul{margin:8px 0;padding-left:22px}
+li{margin:5px 0}
+code{background:#eef0f3;border-radius:4px;padding:1px 5px;font-size:13px;
+  font-family:ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+a{color:var(--accent)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 4px}
+.btn{display:inline-block;padding:9px 18px;border-radius:8px;text-decoration:none;
+  font-weight:600;font-size:14.5px;background:var(--accent);color:#fff}
+.btn.alt{background:#eef1f5;color:var(--fg);border:1px solid var(--line)}
+.nf{display:inline-block;margin-right:10px;font-size:40px;font-weight:800;
+  line-height:1.1;color:var(--accent);vertical-align:-4px}
+.top{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);
+  padding-bottom:14px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+.top a{text-decoration:none}
+.top a:hover{text-decoration:underline}
+.entry{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.entry:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.entry h3{font-size:16px;margin:0 0 4px}
+.entry .sum{color:var(--muted);font-size:13.5px;margin:0 0 6px}
+.entry .ver{font-variant-numeric:tabular-nums;color:var(--accent);margin-right:8px}
+footer{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);
+  font-size:12.5px;color:var(--muted);line-height:1.8}
+.cold{margin-top:6px}
+@media (max-width:640px){main{margin:0;border:0;border-radius:0;padding:20px 16px}}
+</style></head>
+<body><main>
+<nav class="top"><a href="/">回评审页</a><a href="/chat">在线改简历</a><a href="/rules">评分规则</a><a href="/privacy">隐私</a><a href="/changelog" aria-current=page>更新日志</a></nav><h1>更新日志</h1><p class="lead">按版本倒序，最多列 7 版；完整历史见仓库 <code>docs/CHANGELOG-*.md</code>。</p><section class="entry"><h3><span class="ver">v2.8.0</span>把「用起来才发现的六件事」逐条改掉</h3><ul><li>1. 冷启动约 60 秒（清单第 1 条，原「未解决」）：改前：Render 免费实例闲置约 15 分钟就休眠。第一个访客要等 50~60 秒白屏（HTML 都还没到，</li><li>2. 建议改写是残句拼接（清单第 2 条，原「部分修好」）：改前：长句改写是「按逗号切开、把后半句提到前面」，切点找不好就会切出</li><li>3. 404 裸 JSON + 反馈只有 Issues（清单第 3 条，原「未修」）：改前：手改地址或点旧链接 → {&quot;detail&quot;:&quot;Not Found&quot;} 一行 JSON，没有返回入口。</li><li>4. 更新日志只记到 v2.7.4（清单第 4 条，原「部分修好」）：根因：v2.7.5 / v2.7.6 / v2.7.7 的说明被追加进了 docs/CHANGELOG-v2.7.4.md 同一个文件，</li><li>5. 超长正文没有前置拦截（清单第 5 条，原「部分修好」）：改前：5500 字的 PDF 能上传、能点评审，跑完整轮（走模型还要真花钱）才在门禁里报</li><li>6. 行业下拉没有「AI 产品」（清单第 6 条，原「部分修好」）：改前：11 个行业里投 AI 岗最接近的只有「产品/运营」，权重表里没有「大模型落地经验」的强调位。</li></ul></section><section class="entry"><h3><span class="ver">v2.7.7</span>一份写得很齐的简历，被「未通过事实与结构校验」退回</h3><ul><li>根因：一条「缺章节」的问题，建议写不到原文上：规则引擎会对「缺项目 / 缺获奖章节」给一条问题，引用的是简历里最长的一行，</li><li>改法：scripts/local_engine.py：缺章节那条的 fix 改成先引原文再给动作——</li><li>验证：干净简历（每条要点都有数字）→ eligible=True、留 1 条可执行问题、正常出 66 分报告。</li></ul></section><section class="entry"><h3><span class="ver">v2.7.6</span>把同一份简历贴两遍，被判成了乱码</h3><ul><li>根因：判据是「不同字符数 ÷ 总字数」。同一份 800 字简历贴两遍，字数翻倍、字符种类几乎不变，</li><li>改法：scripts/thin_resume.py::_is_keyboard_mash(body, text=&quot;&quot;)：先看正文里有没有简历结构词</li><li>验证：新增 RepeatedResumeTest（3 条）：贴 2 遍 / 3 遍都不判 junk、classify 仍是 full；</li></ul></section><section class="entry"><h3><span class="ver">v2.7.5</span>分数卡和报告对不上</h3><ul><li>根因：徽章文案有两个来源：报告层走 scripts/review.py::_format_badge()（知道 visual_level.known=false 这一</li><li>改法：web/server.py：两个响应构造点都补 format_label（复用 review_mod._format_badge，不另写规则）</li><li>顺手补齐：「1~3 秒」在 v2.7.4 里只删了两处，识别提示 #stepHint 与 Key 测试提示里还各留一处，</li><li>数字：测试：33 套件 / 742 条断言（v2.7.4 是 738）。</li></ul></section><section class="entry"><h3><span class="ver">v2.7.4</span>把一份外部评测清单的 12 条，逐条改完</h3><p class="sum"><code>resume-reviewer-修改清单-v2.7.3.md</code> 点出 12 个具体问题（列表重叠、格式徽章误报、ATS 理由重复、分数无法复算、邮箱被遮成手机号、乱码拖到最后才失败……），这一版全部改掉，每一条都留了能自己复核的证据。</p><ul><li>改前的实测口径：清单是 2026-12-07 12:51–13:07 在线上（v2.7.3）实测的：1798 字简历，67 分「可投」、初筛过、面试过、格式「有风险」；ATS </li><li>12 条逐条落实</li><li>顺手修的 4 件（清单没点，但同源）：改写把原句截短：startsWith 判「含原文」会放过「只截取前 20 字」的改写——那等于建议用户「删掉事实」。现在必须整句包含原文，否则撤下；撤下条数在报</li><li>数字：测试：33 个套件 / 738 条断言（v2.7.3 是 31 / 676）——新增 ats-badge（格式徽章与未评统计）、rewrite-guard（改写</li><li>没做的：不做 Render 保活：冷启动那 30~60 秒等的是容器启动，页面只能提示，不能变快。</li><li>怎么自己核</li></ul></section><section class="entry"><h3><span class="ver">v2.7.3</span>够长，但不是简历</h3><p class="sum">140 个随机汉字也「够长」，以前会一路评到最后一道结构校验，用户只看到一句「这次结果未通过事实与结构校验」，不知道哪里错了。现在提前退回去，并说清「没找到学校 / 经历 / 技能 / 数字」。</p><ul><li><code>scripts/thin_resume.py</code>：加两个纯函数</li><li><code>web/server.py</code>：在「用谁的模型」之前拦一道</li><li>测试（<code>scripts/test_thin_resume.py</code>，23 → 28 条）</li></ul></section><section class="entry"><h3><span class="ver">v2.7.2</span>按外部评测报告修的那些「用起来才发现的毛病」</h3><p class="sum">功能没加，全在修。评审报告补上「五维单项分 + 复算行」，页面上三处打架的数字统一成一处，浮动工具栏不再盖住表单，规则引擎提示从半屏压成一行。</p><ul><li>报告里能自己验算了（<code>scripts/review.py</code>）</li><li>ATS 那一节不再把同一句话说五遍（<code>scripts/ats_platform.py</code>）</li><li>「三处改写」不再写死（<code>scripts/review.py</code>）</li><li>页面上三处打架的数字（<code>web/index.html</code>）</li><li>浮动工具栏不再盖住表单（<code>web/index.html</code>）</li><li>冷启动与反馈入口（<code>web/index.html</code>）</li></ul></section><footer><div style="font-variant-numeric:tabular-nums">应用 v2.8.0 · 量表 v1.8</div><div class="cold">在线版跑在免费实例上：闲置时会休眠，唤醒约 1 分钟（我们已配每 10 分钟的保活，多数时候是热的）。本机跑没有这一步。</div><div><a href="https://github.com/xixi178249/resume-reviewer/issues" target="_blank" rel="noopener">发现问题 / 提建议（GitHub Issues）</a>　报告里说错的，直接告诉我。</div></footer></main></body></html>

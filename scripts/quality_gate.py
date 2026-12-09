@@ -369,10 +369,12 @@ def _normalize_derived(doc: dict, problems: list[Problem]) -> None:
         sum(scores[k] * w for k, w in check_output.weights_of(doc).items()) * 20
     )
     raw_score = doc.get("overall_score")
-    # 现行规则允许 ±2 的取整差。只在超出允许范围时重算，避免 78 被推到
-    # 80 后跨档变成 strong_pass——这种机械改档比保留 2 分误差更危险。
+    # 总分在这里一次性定为「维度分 × 权重 × 20」，不再保留 ±2 的容差。
+    # 容差的本意是「别把 78 机械推到 80 就跨档」，但它同时让 41 与复算 42
+    # 并排出现——用户看到的是一份自己打自己脸的分数，比跨档严重得多。
+    # 现在的规矩：能算的字段只由代码算，模型给的 overall_score 一律覆盖。
     if not isinstance(raw_score, int) or isinstance(raw_score, bool) \
-            or not 0 <= raw_score <= 100 or abs(raw_score - calc_score) > 2:
+            or not 0 <= raw_score <= 100 or raw_score != calc_score:
         _problem(
             problems,
             "SCORE_RECALCULATED",
@@ -436,11 +438,15 @@ def _normalize_derived(doc: dict, problems: list[Problem]) -> None:
                 jd["coverage_rate"] = calc_cov
 
 
-def evaluate(doc: dict, resume_text: str) -> dict:
+def evaluate(doc: dict, resume_text: str, industry: str = "") -> dict:
     """评估一份候选。
 
     返回的 ``doc`` 是清理后的交付版本，原对象不被修改。
     只有 ``eligible=True`` 时才能展示、复制、下载或写入历史。
+
+    ``industry`` 必须在**算分之前**进来。否则 _normalize_derived 会按通用权重
+    重算总分、把 doc["overall_score"] 改掉，而报告随后又按行业权重再算一遍，
+    用户看到「41 分」和「复算 = 42」同时出现——这不是精度问题，是两套权重打架。
     """
     if not isinstance(doc, dict):
         problems = [Problem("OUTPUT_NOT_OBJECT", BLOCKER, "模型输出不是 JSON 对象", "$")]
@@ -468,11 +474,23 @@ def evaluate(doc: dict, resume_text: str) -> dict:
     delivery = copy.deepcopy(doc)
     problems: list[Problem] = []
 
+    # 行业先落进 doc：_normalize_derived 用 weights_of(doc) 算总分，权重来源必须
+    # 和报告复算、下载 JSON 完全一致。放在清理之前，后面每一步看到的是同一个键。
+    industry = (industry or "").strip().lower()
+    if industry:
+        delivery["industry"] = industry
+
     # 先做局部的、可证明的清理，再计算派生字段。
     _sanitize_rewrites(delivery, resume_text, problems)
     _sanitize_issues(delivery, resume_text, problems)
     _repair_jd_match(delivery, resume_text, problems)
     _normalize_derived(delivery, problems)
+    # 留下的权重快照：报告、版本对比、撤回重评都读它，不再各自回查一次配置。
+    # 配置以后改了，老报告也能说明「当时是按哪套权重算的」。
+    if isinstance(delivery.get("overall_score"), int):
+        delivery["weights_used"] = {
+            k: round(float(v), 6) for k, v in check_output.weights_of(delivery).items()
+        }
 
     res = check_output.check(delivery, resume_text)
     repairs = (res.get("stats") or {}).get("repairs") or []

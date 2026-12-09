@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>评分规则 · 简历评审助手</title>
+<style>
+:root{--fg:#1f2328;--muted:#5b6470;--line:#e3e6ea;--bg:#fff;--soft:#f6f7f9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--soft);color:var(--fg);
+  font:15px/1.9 system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",
+  "Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+main{max-width:880px;margin:24px auto 64px;background:var(--bg);border:1px solid var(--line);
+  border-radius:12px;padding:28px 32px}
+h1{font-size:24px;margin:0 0 18px;font-weight:700}
+h2{font-size:18px;margin:32px 0 10px;font-weight:700;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:16px;margin:20px 0 8px;font-weight:700}
+p{margin:10px 0}
+code{background:#eef0f3;border-radius:4px;padding:1px 5px;font-size:13px;
+  font-family:ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+pre{background:#0f172a;color:#e6edf6;border-radius:8px;padding:12px 14px;overflow-x:auto}
+pre code{background:none;color:inherit;padding:0}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:700;white-space:nowrap}
+.note{background:#fff8e6;border-left:3px solid #d9a72b;padding:10px 14px;margin:14px 0;
+  border-radius:0 6px 6px 0;font-size:14px;color:#4a4132}
+ul{margin:10px 0;padding-left:22px}
+nav{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+a{color:#0b63c5}
+.ver{font-variant-numeric:tabular-nums;color:#5b6470}
+.cold{color:#6b7280;margin-top:4px}
+@media (max-width:640px){main{margin:0;border:0;border-radius:0;padding:20px 16px}}
+</style></head>
+<body><main>
+<h1>评分规则</h1>
+<div class="note">本文件由 <code>scripts/gen_rules_doc.py</code> 从 <code>config/rubric.yaml</code> 自动生成，<b>不要手改</b>。<br>改了 yaml 请跑 <code>python scripts/gen_rules_doc.py</code>；忘了跑，<code>scripts/test_rules.py</code> 会报红。<br><br>给这份文档的理由：分数不该是黑盒。同一份简历，任何人对着下面的表，<br>都应该能算出同一个大致区间。算不出来，说明规则本身没写清。</div>
+<h2>1 总分怎么算</h2>
+<p>五个维度各打 1~5 分（整数），按所选行业的权重加权，再乘 20 换算成 100 分制：</p>
+<pre><code>overall_score = round(Σ(维度分 × 该行业权重) × 20)</code></pre>
+<p>不选行业时用 <code>default</code>（通用权重）。<br><b>权重只改总分，不改维度分</b>——同一份简历换个行业，五个维度分不该变。</p>
+<h2>2 五个维度量什么（通用权重）</h2>
+<table><thead><tr><th>维度</th><th>量什么</th><th>权重</th></tr></thead><tbody><tr><td><code>role_fit</code></td><td>岗位匹配度（经历是否对上 JD 的核心职责，而不是「专业名字像不像」）</td><td>25%</td></tr><tr><td><code>impact</code></td><td>结果与量化（是否说清结果、口径、归因，而不是只列做了什么）</td><td>25%</td></tr><tr><td><code>evidence_quality</code></td><td>证据质量（每条结论能否回指原文与原始出处，而不是自评）</td><td>20%</td></tr><tr><td><code>structure</code></td><td>结构与排版（分区、顺序、一页可读、机器可解析，而不是花哨）</td><td>15%</td></tr><tr><td><code>competitiveness</code></td><td>差异化竞争力（同岗人群里是否记得住，而不是堆砌荣誉）</td><td>15%</td></tr></tbody></table>
+<h2>3 行业权重（选定行业后覆盖上表）</h2>
+<table><thead><tr><th>行业</th><th>权重顺序</th><th>这份简历重点看什么</th></tr></thead><tbody><tr><td><code>default</code> 通用（不指定行业）</td><td>25% / 25% / 20% / 15% / 15%</td><td>五维通用标准，不看行业偏好</td></tr><tr><td><code>tech</code> 互联网/科技</td><td>25% / 28% / 20% / 12% / 15%</td><td>项目影响力、技术关键词、GitHub、量化产出</td></tr><tr><td><code>finance</code> 金融/银行</td><td>30% / 18% / 22% / 15% / 15%</td><td>学历与资质、证书（CFA/FRM/CPA）、合规意识、稳定性</td></tr><tr><td><code>soe</code> 国企/体制内</td><td>32% / 15% / 20% / 18% / 15%</td><td>学历层次、专业对口、学生干部与党团经历、稳定性</td></tr><tr><td><code>design</code> 设计/创意</td><td>22% / 18% / 18% / 27% / 15%</td><td>作品集链接、审美与排版、工具链、项目类型跨度</td></tr><tr><td><code>product</code> 产品/运营</td><td>25% / 28% / 20% / 12% / 15%</td><td>数据驱动（DAU/留存/GMV）、从 0 到 1、方法论</td></tr><tr><td><code>ai_product</code> AI 产品/大模型应用</td><td>27% / 26% / 20% / 12% / 15%</td><td>大模型落地经验、评测集与指标口径、从 0 到 1、可复现的实验记录</td></tr><tr><td><code>education</code> 教育/培训</td><td>30% / 22% / 18% / 15% / 15%</td><td>学历与教师资格、教学成果数据、课程研发</td></tr><tr><td><code>medical</code> 医疗/医药</td><td>32% / 20% / 20% / 13% / 15%</td><td>学历与执业资格、规培与论文、临床或科研数据</td></tr><tr><td><code>game</code> 游戏</td><td>25% / 26% / 22% / 12% / 15%</td><td>上线项目、引擎熟练度、品类理解</td></tr><tr><td><code>retail</code> 零售/电商</td><td>25% / 30% / 18% / 12% / 15%</td><td>GMV/SKU/转化率等运营数据、平台规则、活动策划</td></tr><tr><td><code>gov</code> 政府/非营利</td><td>32% / 14% / 20% / 19% / 15%</td><td>公文写作、政策理解、基层服务、组织协调</td></tr></tbody></table>
+<p>权重顺序对应：<code>role_fit</code> / <code>impact</code> / <code>evidence_quality</code> / <code>structure</code> / <code>competitiveness</code>。</p>
+<h2>4 结论阈值</h2>
+<table><thead><tr><th>分数</th><th>verdict</th></tr></thead><tbody><tr><td>80~100</td><td><code>strong_pass</code>（强推）</td></tr><tr><td>65~79</td><td><code>pass</code>（可投）</td></tr><tr><td>50~64</td><td><code>borderline</code>（勉强）</td></tr><tr><td>0~49</td><td><code>reject</code>（不建议投）</td></tr></tbody></table>
+<p><code>verdict</code> 必须与分数严格一致，代码会校验；不一致的输出直接被判为不合格。</p>
+<h2>5 分数段（先定段，再在段内定分）</h2>
+<table><thead><tr><th>分数段</th><th>区间</th><th>典型画像</th><th>建议分</th></tr></thead><tbody><tr><td><code>top</code> 强推</td><td>90~100</td><td>有 2~3 条带口径的结果指标（说清了基线与怎么算的）｜主线清晰，亮点能经得起三层追问</td><td>93</td></tr><tr><td><code>strong</code> 可投</td><td>80~89</td><td>关键经历有数字但口径不全（如只有「提升 20%」没说从多少到多少）｜分区完整、无自评词</td><td>84</td></tr><tr><td><code>pass</code> 可投（有短板）</td><td>65~79</td><td>有结果但无数字，或数字只有工作量（「整理 300 条反馈」）｜弱动词行 ≤2 处</td><td>72</td></tr><tr><td><code>borderline</code> 勉强</td><td>50~64</td><td>分区不全或弱动词满篇｜引用里找不到一条能证明能力的原始证据</td><td>57</td></tr><tr><td><code>reject</code> 不建议投</td><td>0~49</td><td>技能与 JD 无关｜无一处分区｜无法从文字里提取联系方式</td><td>41</td></tr></tbody></table>
+<p>每段「长什么样」「最常见误判」写在 prompt 的分数段表里；这里只放区间与典型画像。</p>
+<h2>6 两道门（结论是算出来的，不许模型自由填）</h2>
+<table><thead><tr><th>门</th><th>条件</th><th>不过会怎样</th></tr></thead><tbody><tr><td>HR 初筛</td><td><code>role_fit</code> ≥ 3 且 <code>impact</code> ≥ 2</td><td>报告标「HR 初筛不过」，不再往下推荐</td></tr><tr><td>面试官视角</td><td><code>evidence_quality</code> ≥ 3 且 <code>high_risk</code> ≤ 1</td><td>报告标「面试官会追问到卡壳」，并列出高危项</td></tr></tbody></table>
+<h2>7 内容层的硬性数字</h2>
+<table><thead><tr><th>项</th><th>阈值</th><th>为什么是这个数</th></tr></thead><tbody><tr><td>一页字数</td><td>900 字</td><td>中文简历一页（含项目/实习）实测 800~1100 字</td></tr><tr><td>长句</td><td>单句 &gt; 60 字</td><td>合格 bullet 多在 40~60 字，超过 60 就要拆</td></tr><tr><td>弱动词行</td><td>动词后实字 ≥ 4</td><td>防「完成」两个字被当成一行经历（v1.10 误报源）</td></tr><tr><td>引用长度</td><td>6~200 字</td><td>太短无法回指原文；太长像复述、会绕过校验</td></tr></tbody></table>
+<h2>8 输出契约</h2>
+<p>改写建议 2~6 条：少于 2 条像是「只有唯一解」，多于 6 条一页读不完。</p>
+<h2>9 改版对比、输入识别、评测门槛</h2>
+<table><thead><tr><th>项</th><th>值</th><th>说明</th></tr></thead><tbody><tr><td>同版本判定</td><td>相似度 ≥ 0.62</td><td>同版不同稿实测 0.72~0.95，不相干简历 0.1~0.45，取中间</td></tr><tr><td>历史版本上限</td><td>40 份</td><td>每次都要读原文，不能无限翻</td></tr><tr><td>差异行上限</td><td>200 行</td><td>前端渲染上限，统计数字仍保留真实值</td></tr><tr><td>扫描件判定</td><td>抽出文本 &lt; 120 字</td><td>低于此值走视觉转写，不硬猜</td></tr><tr><td>人工对齐门槛</td><td>MAE ≤ 8</td><td>用独立标注数据测，不继承旧代理值</td></tr><tr><td>抖动控制</td><td>repeat=3 极差 ≤ 6</td><td>同一份重复评三次</td></tr><tr><td>双人一致性</td><td>Cohen's κ ≥ 0.6</td><td>四档 verdict</td></tr><tr><td>仲裁触发</td><td>两名标注者差 &gt; 15 分</td><td>差太多就进仲裁队列</td></tr><tr><td>闭环落实率门槛</td><td>可判定改写 ≥ 10 条</td><td>少于 10 条时 ±1 条≈10 个点，不给百分比</td></tr><tr><td>pilot 门槛</td><td>5 份 × 2 人</td><td>pilot 只验「两人是否用同一把尺」，不回答模型准不准</td></tr></tbody></table>
+<h3>9.1 简历太短：不评分，先补信息</h3>
+<p>字太少时不打分，是因为五个维度里至少两维没有证据——这时给出的分数是猜的，比不给更糟。</p>
+<table><thead><tr><th>字数（去空白）</th><th>处理</th><th>说明</th></tr></thead><tbody><tr><td>少于 40 字</td><td>拒收，提示重新粘贴</td><td>占位符、乱码、只有一行标题：看不出是简历</td></tr><tr><td>40~120 字</td><td>建议模式：<b>不评分</b></td><td>指出缺哪几维的证据、先回答哪几个问题、按什么骨架补</td></tr><tr><td>多于 120 字</td><td>正常评分</td><td>五档分数段见第 5 节</td></tr></tbody></table>
+<p>建议模式最多问 4 个问题：超过这个数用户不会答，等于没问。报告里必须写明「不评分」及其原因，<b>不许把「没评」写成 0 分</b>。</p>
+<h2>9.2 平台层（ATS）：同一份简历，不同平台读法不一样</h2>
+<table><thead><tr><th>平台</th><th>它怎么看</th><th>检查项</th></tr></thead><tbody><tr><td><code>beisen</code> 北森（校招/国企主流）</td><td>先解析成字段再人工筛，段落缺起止年月会被并成一段</td><td>4 条</td></tr><tr><td><code>moka</code> Moka（互联网/中型公司主流）</td><td>强依赖标准章节名分组，自定义标题会掉进「其他」</td><td>4 条</td></tr><tr><td><code>zhaopin</code> 智联招聘</td><td>平台内是表单字段，上传附件只作补充，筛选看表单</td><td>3 条</td></tr><tr><td><code>job51</code> 前程无忧</td><td>以关键词检索为主，附件解析容错低</td><td>3 条</td></tr><tr><td><code>shixiseng</code> 实习僧 / 牛客</td><td>学生简历为主，附件 PDF 直接看，关键词命中影响推荐</td><td>3 条</td></tr><tr><td><code>liepin</code> 猎聘</td><td>中高端岗位为主，经历连续性看得比关键词重</td><td>3 条</td></tr><tr><td><code>workday</code> Workday / Greenhouse（海外投递）</td><td>强结构化录入：日期格式、单栏、无页眉页脚</td><td>4 条</td></tr></tbody></table>
+<ul><li><b>北森（校招/国企主流）</b>：每段经历都写起止年月（2024.09—2025.06），别只写「2024」；用「教育经历 / 实习经历 / 项目经历 / 技能」四个标准标题；手机和邮箱写在正文第一屏，别塞进页眉或图片；单栏排版，不用表格分栏</li><li><b>Moka（互联网/中型公司主流）</b>：段落标题用标准名，「我的经历」「关于我」会被归到其他；起止年月完整，缺了整段可能识别不出；岗位关键词写进正文，别只写在「自我评价」里；单栏排版</li><li><b>智联招聘</b>：平台内表单逐项单独填满，别只传附件；表单与附件写一致（时间/公司名/岗位名差一个字就对不上）；岗位关键词在正文与表单里都出现</li><li><b>前程无忧</b>：岗位关键词出现在正文，别指望系统认同义词；手机和邮箱在正文里可直接复制；单栏，避开表格与文本框</li><li><b>实习僧 / 牛客</b>：一页以内（学生简历超过一页，前两屏就被刷完）；技能用岗位词写（「SQL」不写「数据库语言」）；教育、实习、项目、技能四块齐全</li><li><b>猎聘</b>：起止年月连续，空档要有交代；标准章节标题；岗位关键词与职级词（实习/校招）写清</li><li><b>Workday / Greenhouse（海外投递）</b>：日期写成 MM/YYYY（09/2024），别写「2024年9月」；单栏，无页眉页脚，无星级/评分条；文件名用英文，不用中文和空格（Li_Lei_Resume.pdf）；联系方式在正文首屏</li></ul>
+<p>平台层只回答「去检查什么」，<b>不回答「会不会被淘汰」</b>：这些是公开信息与实测经验的总结，不是任何平台的官方文档，规则也会变。正文里判不出来的（版面、平台表单、文件名）一律标 <code>unknown</code>，既不算通过，也不算不合格。</p>
+<h2>10 什么不算分</h2>
+<ul><li>长相、性别、年龄、婚育、籍贯、政治面貌、民族、照片、健康状况：不评、不提、不进报告。</li><li>学校名气、公司名气、家庭背景：不作为竞争力加分（只作为事实陈述）。</li><li>与目标岗位无关的兴趣、证书堆砌：最多算「结构与可读性」的一处噪音，不加分。</li></ul>
+<nav>这份表随 <code>config/rubric.yaml</code> 生成 ·
+<a href="/">回评审页</a> · <a href="/chat">在线改简历</a> ·
+<a href="/privacy">隐私</a> · <a href="/changelog">更新日志</a> ·
+<a href="https://github.com/xixi178249/resume-reviewer/issues" target="_blank" rel="noopener">反馈</a>
+<div class="ver">应用 v2.8.0 · 量表 v1.8</div>
+<div class="cold">在线版首次打开约 1 分钟（免费实例冷启动），之后很快。</div>
+</nav>
+</main></body></html>

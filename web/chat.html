@@ -148,8 +148,24 @@
         border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;
         vertical-align:-2px;margin-right:6px}
   @keyframes sp{to{transform:rotate(360deg)}}
-  @media (max-width:1080px){
+  /* 平板：只缩列宽，仍是三栏 */
+  @media (max-width:1180px){
     .app{grid-template-columns:200px minmax(0,1fr) 340px}
+  }
+  /* 手机 / 窄窗：三栏放不下。旧规则只把 230+400 缩成 200+340，
+     中栏被压成 0 宽，页面横向溢出 186px；「自己改这一版」还被标题盖住。
+     这里改单列堆叠，每栏自己限高，按钮回到正常流里。 */
+  @media (max-width:920px){
+    header{position:static}
+    header input[type=password]{width:100%}
+    .app{grid-template-columns:1fr;padding:8px;gap:8px}
+    .col{min-width:0}
+    .dhead{align-items:center;flex-wrap:wrap}
+    .dhead button{margin-left:auto}
+    .vlist{max-height:160px}
+    .doc{max-height:none}
+    .chat{max-height:none}
+    .msgs{max-height:60vh}
   }
 </style>
 </head>
@@ -561,7 +577,8 @@
     if (!r.ok){ pushMsg('ai', r.error || '开不了会话', 'bad'); return false; }
     if (r.carried_review){
       // 分数必须和刚才那份报告一致：带过来的就是那份，不重评
-      pushMsg('ai', '已把刚才那份报告带进来：v1 ' + ((r.versions && r.versions[0] && r.versions[0].score != null) ? r.versions[0].score + ' 分' : '已评分')
+      const s0 = (r.score != null) ? r.score : ((r.versions && r.versions[0]) ? r.versions[0].score : null);
+      pushMsg('ai', '已把刚才那份报告带进来：v1 ' + (s0 != null ? s0 + ' 分' : '已评分')
         + '，问题清单也在上下文里。直接说要改哪一段就行。', 'ok');
     }
     HANDOFF = null;

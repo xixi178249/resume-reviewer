@@ -192,7 +192,7 @@ class ServerPrivacyTest(unittest.TestCase):
         quality = quality_gate.evaluate(BASE, RESUME)
         captured: list[list[bytes]] = []
 
-        def fake_run(prompt, images, n=1, dump=None, resume="", config=None):
+        def fake_run(prompt, images, n=1, dump=None, resume="", config=None, industry=""):
             captured.append(list(images))
             return quality["doc"], [quality["doc"]["overall_score"]], quality
 
@@ -223,7 +223,7 @@ class ServerPrivacyTest(unittest.TestCase):
         quality = quality_gate.evaluate(BASE, RESUME)
         captured: list[list[bytes]] = []
 
-        def fake_run(prompt, images, n=1, dump=None, resume="", config=None):
+        def fake_run(prompt, images, n=1, dump=None, resume="", config=None, industry=""):
             captured.append(list(images))
             return quality["doc"], [quality["doc"]["overall_score"]], quality
 

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>隐私与数据 · 简历评审助手</title>
+<style>
+:root{--fg:#1f2328;--muted:#5b6470;--line:#e3e6ea;--bg:#fff;--soft:#f6f7f9;--accent:#0b63c5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--soft);color:var(--fg);
+  font:15px/1.9 system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",
+  "Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+main{max-width:880px;margin:24px auto 64px;background:var(--bg);border:1px solid var(--line);
+  border-radius:12px;padding:28px 32px}
+h1{font-size:24px;margin:0 0 6px;font-weight:700}
+h2{font-size:17px;margin:26px 0 8px;font-weight:700}
+.lead{color:var(--muted);margin:0 0 18px}
+ul{margin:8px 0;padding-left:22px}
+li{margin:5px 0}
+code{background:#eef0f3;border-radius:4px;padding:1px 5px;font-size:13px;
+  font-family:ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+a{color:var(--accent)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 4px}
+.btn{display:inline-block;padding:9px 18px;border-radius:8px;text-decoration:none;
+  font-weight:600;font-size:14.5px;background:var(--accent);color:#fff}
+.btn.alt{background:#eef1f5;color:var(--fg);border:1px solid var(--line)}
+.nf{display:inline-block;margin-right:10px;font-size:40px;font-weight:800;
+  line-height:1.1;color:var(--accent);vertical-align:-4px}
+.top{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);
+  padding-bottom:14px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+.top a{text-decoration:none}
+.top a:hover{text-decoration:underline}
+.entry{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.entry:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.entry h3{font-size:16px;margin:0 0 4px}
+.entry .sum{color:var(--muted);font-size:13.5px;margin:0 0 6px}
+.entry .ver{font-variant-numeric:tabular-nums;color:var(--accent);margin-right:8px}
+footer{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);
+  font-size:12.5px;color:var(--muted);line-height:1.8}
+.cold{margin-top:6px}
+@media (max-width:640px){main{margin:0;border:0;border-radius:0;padding:20px 16px}}
+</style></head>
+<body><main>
+<nav class="top"><a href="/">回评审页</a><a href="/chat">在线改简历</a><a href="/rules">评分规则</a><a href="/privacy" aria-current=page>隐私</a><a href="/changelog">更新日志</a></nav>
+<h1>隐私与数据</h1>
+<p class="lead">一句话：评审必须拿到正文，所以正文会被服务端读到；
+能不给的（联系方式）先打码，不用的（模型）不调用，不存的（历史）不留。</p>
+
+<h2>会存什么</h2>
+<ul>
+  <li>你上传或粘贴的简历正文，脱敏后放在服务端内存会话里，用于本次评审。</li>
+  <li>评审报告写到服务端的 <code>reports/</code> 目录（本机运行时在仓库里）。</li>
+  <li>公网演示版是临时实例：报告只活在当前进程，<b>重启即清空，不留历史</b>；
+      页面上任何地方都不会假装历史还在。</li>
+</ul>
+
+<h2>不会做什么</h2>
+<ul>
+  <li><b>不用你的 Key 就不发模型</b>：选「基础评测」（不填 Key）时，正文只在服务器上
+      按公开规则算一遍，不会发送给任何模型服务。</li>
+  <li><b>不代用站长的 Key</b>：网页不会拿站点自己的模型额度替你评，选 AI 深评必须填
+      你自己的 Key。Key 只存在你浏览器的 sessionStorage / 内存里，不写进报告、不落日志。</li>
+  <li><b>不存历史</b>：公网版的报告不跨重启保留；需要留档请当场下载。</li>
+</ul>
+
+<h2>脱敏规则</h2>
+<ul>
+  <li>手机号：整段替换为 <code>[手机号已脱敏]</code>；只认独立号码，不会误伤邮箱里的数字。</li>
+  <li>邮箱：只遮本地部分的中间，<b>保留域名</b>，例如 <code>1***8@163.com</code>。</li>
+  <li>身份证：整段替换为 <code>[身份证已脱敏]</code>；出生年月只保留年份。</li>
+  <li><b>姓名、学校、公司、项目不脱敏</b>——评审需要它们判断背景，脱了就没法评。介意的话
+      上传前自行替换成「某公司 / 某大学」。</li>
+  <li>页面图（扫描件/照片）只有你勾选同意才发送，且不做像素级脱敏，可能包含照片与联系方式。</li>
+</ul>
+
+<h2>删除方式</h2>
+<ul>
+  <li>本机运行：删除 <code>reports/</code> 里对应的报告文件即可；页面「历史报告」也能删单条。</li>
+  <li>公网版：重启实例即清空全部会话与报告。</li>
+  <li>想让我删掉线上某条记录，或对脱敏有疑问：到
+      <a href="https://github.com/xixi178249/resume-reviewer/issues" target="_blank" rel="noopener">GitHub Issues</a> 说一声。</li>
+</ul>
+
+<h2>关于首次打开很慢</h2>
+<p>在线版跑在免费实例上：闲置时会休眠，唤醒约 1 分钟（我们已配每 10 分钟的保活，多数时候是热的）。本机跑没有这一步。</p>
+<footer><div style="font-variant-numeric:tabular-nums">应用 v2.8.0 · 量表 v1.8</div><div class="cold">在线版跑在免费实例上：闲置时会休眠，唤醒约 1 分钟（我们已配每 10 分钟的保活，多数时候是热的）。本机跑没有这一步。</div><div><a href="https://github.com/xixi178249/resume-reviewer/issues" target="_blank" rel="noopener">发现问题 / 提建议（GitHub Issues）</a>　报告里说错的，直接告诉我。</div></footer></main></body></html>
