@@ -425,7 +425,10 @@ def probe_chat(card: Card, base: str, ctx: dict) -> None:
              f"ok={r.get('ok')} manual={r.get('manual')} patches={len(r.get('patches') or [])}")
     edited = GOOD + "\n补充：上线后接口错误率从 1.8% 降到 0.2%，支撑日均 3000 单"
     code, e = post(base, "/api/chat/edit", {"chat_id": chat_id, "text": edited})
-    ok = bool(e.get("ok")) and e.get("version") == 2 and isinstance(e.get("delta"), int)
+    # 不能写死「v2」：--base 模式下版本链落在服务器自己的 reports/versions，
+    # 同一份 GOOD 上一轮探针已经跑过就是从 v2 起，硬写 2 会把正常行为判成失败。
+    want = (d.get("version") or 1) + 1
+    ok = bool(e.get("ok")) and e.get("version") == want and isinstance(e.get("delta"), int)
     card.add("F13.4", "改稿工作台", "「自己改这一版」：存成 v2 并当场报分差",
              "PASS" if ok else ("PARTIAL" if e.get("ok") else "FAIL"),
              f"v{e.get('version')} score={e.get('score')} before={e.get('before')} delta={e.get('delta')}")

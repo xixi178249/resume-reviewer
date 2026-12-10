@@ -247,6 +247,7 @@
   let CUR_VERSION = null;
   let PATCHES = [];          // 最近一轮的补丁（含 UI 状态）
   let DOC_TEXT = '';
+  try { DOC_TEXT = sessionStorage.getItem('rr_doc_text') || ''; } catch(e){ /* 隐私模式 */ }
   let APPLIED_QUOTES = [];   // 已写进当前版本的行内高亮
   let SESSION_ID = null;     // 上传简历得到的会话（可复用正文）
   // 从评审页「在线改简历」带过来的东西：同一份正文、刚出的报告、岗位与 JD。
@@ -294,7 +295,7 @@
   modelEl.addEventListener('change', savePrefs);
   // 从评审页跳来但当时没填 key：填完立刻接着开台，不用再点一次发送
   keyEl.addEventListener('change', () => {
-    const hasText = !!SESSION_ID || !!(HANDOFF && (HANDOFF.text || HANDOFF.session_id));
+    const hasText = !!SESSION_ID || !!DOC_TEXT || !!(HANDOFF && (HANDOFF.text || HANDOFF.session_id));
     if (!CHAT && hasText) ensureChat();
   });
 
@@ -313,7 +314,7 @@
   }
   function clearBanner(){ $('#banner').className = 'banner'; }
 
-  async function api(path, body, method){
+  async function apiOnce(path, body, method){
     const res = await fetch(path, {
       method: method || 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -322,6 +323,21 @@
     let data = null;
     try { data = await res.json(); } catch(e){ /* 非 JSON */ }
     if (!data) throw new Error('服务返回了非 JSON（HTTP ' + res.status + '）');
+    return data;
+  }
+
+  // 实例重启 → 内存里的会话没了。旧行为是直接甩「会话已过期」让人重来一遍；
+  // 正文还在本页（DOC_TEXT / SESSION_ID），用它重开一条链再重放这次请求。
+  async function api(path, body, method){
+    let data = await apiOnce(path, body, method);
+    if (data && data.code === 'CHAT_EXPIRED' && method !== 'GET'){
+      const ok = await ensureChat();
+      if (ok && CHAT && body && body.chat_id){
+        body.chat_id = CHAT.chat_id;
+        data = await apiOnce(path, body, method);
+        if (data && data.ok) pushMsg('ai', '服务器刚重启过，版本链重开了一条；正文和这次操作用的是同一份。', 'warn');
+      }
+    }
     return data;
   }
 
@@ -350,6 +366,7 @@
     if (!r.ok) return alert(r.error || '取版本失败');
     CUR_VERSION = version;
     DOC_TEXT = r.text;
+    try { sessionStorage.setItem('rr_doc_text', r.text || ''); } catch(e){ /* 隐私模式 */ }
     APPLIED_QUOTES = [];
     PATCHES = [];
     setDocMeta('v' + version + ' · ' + (r.text || '').length + ' 字'
@@ -518,11 +535,13 @@
     box.scrollTop = box.scrollHeight;
   }
 
-  async function ensureChat(){
+  async function ensureChat(opts){
     if (CHAT) return true;
     // 刷新页面或从别处点进来时，用 URL 上的 chat_id 接着上次的版本链。
-    // 只在同一个服务进程里有效（公网是 ephemeral，重启即失效），失效就明说。
-    const fromUrl = new URLSearchParams(location.search).get('chat_id');
+    // 只在同一个服务进程里有效（公网是 ephemeral，重启即失效）。
+    // ignoreUrl：已知这条链失效（或刚重启过）时，跳过 URL 直接拿正文重开。
+    const fromUrl = (opts && opts.ignoreUrl)
+      ? '' : new URLSearchParams(location.search).get('chat_id');
     if (fromUrl){
       setStatus('恢复会话…', true);
       let r = null;
@@ -550,6 +569,11 @@
         renderVersions();
         return true;
       }
+      if (DOC_TEXT){
+        // 正文还在本页：重启不该等于「重新上传」，直接用正文重开一条链。
+        pushMsg('ai', '服务器刚重启过，旧版本链没了；已用页面里留着的正文重开一条。', 'warn');
+        return ensureChat({ ignoreUrl: true });
+      }
       pushMsg('ai', '这个会话已经失效了（公网版进程重启会清空）。把简历重新贴进下面，重新开一条。', 'bad');
     }
     if (!HANDOFF) HANDOFF = readHandoff();
@@ -567,12 +591,19 @@
     const payload = keyPayload({
       session_id: SESSION_ID,
       // 历史报告没有会话，只能把脱敏正文带过来
-      text: SESSION_ID ? '' : ((HANDOFF && HANDOFF.text) || ''),
+      text: ((HANDOFF && HANDOFF.text) || DOC_TEXT || ''),
       review_id: (HANDOFF && HANDOFF.review_id) || '',
     });
     if (HANDOFF && HANDOFF.job) payload.job = HANDOFF.job;
     if (HANDOFF && HANDOFF.jd) payload.jd = HANDOFF.jd;
-    const r = await api('/api/chat/start', payload);
+    let r = await api('/api/chat/start', payload);
+    if (!r.ok && DOC_TEXT && (/过期/.test(r.error || '') || r.code === 'CHAT_NO_TEXT')){
+      // 会话 id 也一起失效了：换成页面里的正文重开，别再让用户上传一次
+      payload.session_id = '';
+      payload.review_id = '';
+      payload.text = DOC_TEXT;
+      r = await api('/api/chat/start', payload);
+    }
     setStatus('');
     if (!r.ok){ pushMsg('ai', r.error || '开不了会话', 'bad'); return false; }
     if (r.carried_review){

@@ -433,7 +433,10 @@ def allow_request(
     daily = DAILY_LIMIT if daily is None else daily
     now = time.time()
     day = time.strftime("%Y-%m-%d")
-    label = {"extract": "提取", "review": "评审", "keycheck": "验证 Key"}.get(bucket, bucket)
+    label = {
+        "extract": "提取", "review": "评审", "review-byok": "评审",
+        "chat": "改稿", "keycheck": "验证 Key",
+    }.get(bucket, bucket)
     key = (bucket, ip)
     with RL_LOCK:
         if RL["day"] != day:
@@ -753,6 +756,43 @@ def _run_review_job(job_id: str, payload: dict) -> None:
     _job_finish(job_id, result)
 
 
+def session_for_review(payload: dict) -> tuple[dict | None, dict | None]:
+    """评审要用的正文从哪来：优先内存会话，其次页面里带回来的正文。
+
+    为什么要有这条兜底：免费实例闲置会重启，内存里的会话随之清空。旧行为是
+    用户看到「会话已过期」就得重新上传，而重新上传又会再花一次提取额度——
+    一次重启白扣两次。正文本来就在浏览器里（首页的 `renderPreview` 存在
+    `CURRENT_RESUME`，工作台存在 `doc`），让页面把它带回来就行；
+    服务端依旧不落盘，隐私承诺不变。
+    """
+    sid = payload.get("session_id") or ""
+    with LOCK:
+        sess = SESSIONS.get(sid)
+    if sess:
+        return sess, None
+    text = (payload.get("text") or "").strip()
+    if len(text) >= int(rubric.thin()["min_chars"]):
+        return {
+            "text": text,
+            "images": [],
+            "images_allowed": False,
+            "name": (payload.get("name") or "粘贴的简历")[:80],
+            "kind": "paste",
+            "notes": ["会话已过期，这次用的是页面里留着的正文"],
+            "content_sha256": _sha256(text),
+            "ts": time.time(),
+        }, None
+    return None, {
+        "ok": False,
+        "code": "SESSION_EXPIRED",
+        "error": (
+            "会话已过期（免费实例闲置会重启）。页面里还留着正文的话，"
+            "直接再点一次评审就行；正文没了才需要重新上传。"
+        ),
+        "retryable": True,
+    }
+
+
 def api_review(payload: dict, progress=None) -> dict:
     """评审入口的外壳：只负责统计四阶段耗时，业务逻辑在 _api_review_impl。
 
@@ -784,7 +824,7 @@ def _api_review_impl(payload: dict, _emit_stage=None) -> dict:
         if _emit_stage:
             _emit_stage(stage, **extra)
 
-    sid = payload.get("session_id") or ""
+    sid = (payload.get("session_id") or "").strip()
     job = (payload.get("job") or "").strip()[:120] or "未提供（按简历里的求职意向推断）"
     jd = (payload.get("jd") or "").strip()[:6000]
     # 行业只用来选一套**已有的**权重档案（v2.3 D1）。传了不认识的值不算错误：
@@ -793,10 +833,9 @@ def _api_review_impl(payload: dict, _emit_stage=None) -> dict:
     # 默认不发送页面图。即使前端误传 visual=true，也必须同时存在用户同意和页面图。
     visual = payload.get("visual") is True
 
-    with LOCK:
-        sess = SESSIONS.get(sid)
-    if not sess:
-        return {"ok": False, "error": "会话已过期，请重新上传简历"}
+    sess, sess_err = session_for_review(payload)
+    if sess_err:
+        return sess_err
 
     # ---- 正文过长：前置拒绝（v2.8）----
     # 5500 字按 900 字/页算已经 6 页，而 schema 里 estimated_pages 的 maximum 是 5。
@@ -2122,6 +2161,12 @@ class Handler(BaseHTTPRequestHandler):
                 code = res.pop("_status", 200) if isinstance(res, dict) else 200
                 self._json(res, code)
             elif self.path in ("/api/review", "/api/review/start"):
+                # 先确认「有正文可评」再扣额度：会话过期不该花掉一次评审额度。
+                # 旧顺序是先扣后查，用户重启实例后点一次就少一次，重试还要再少。
+                _sess, _sess_err = session_for_review(payload)
+                if _sess_err:
+                    self._json(_sess_err, 200)
+                    return
                 try:
                     reps = int(payload.get("repeat") or 1)
                 except (TypeError, ValueError):
@@ -2135,6 +2180,7 @@ class Handler(BaseHTTPRequestHandler):
                     ok_rl, why = allow_request(
                         _client_ip(self), 1,
                         limit=max(RATE_PER_HOUR * 10, 120), daily=0,
+                        bucket="review-byok",
                     )
                 else:
                     ok_rl, why = allow_request(_client_ip(self), 1, daily=0)
@@ -2165,6 +2211,7 @@ class Handler(BaseHTTPRequestHandler):
                 ok_rl, why = allow_request(
                     _client_ip(self), 1,
                     limit=max(RATE_PER_HOUR * 10, 120), daily=0,
+                    bucket="chat",
                 )
                 if not ok_rl:
                     self._json({"ok": False, "code": "RATE_LIMITED", "error": why}, 429)

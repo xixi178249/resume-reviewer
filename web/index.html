@@ -1423,7 +1423,8 @@ async function reviewWithProgress(payload, req){
 // ---------- 评审 ----------
 $('#reviewBtn').onclick = async () => {
   showErr('#err2','');
-  if (!SID) { showErr('#err2','会话已过期，请重新上传'); return; }
+  // 会话过期不再拦人：正文还留在本页（CURRENT_RESUME），带上去照样能评。
+  if (!SID && !CURRENT_RESUME) { showErr('#err2','会话已过期，请重新上传'); return; }
   // AI 模式没 key：不再拦住人，退回基础评测并当场说明。
   // 拦一次就等于「没 Key 用不了」——用户已经这么投诉过一次了。
   if (REVIEW_MODE === 'llm' && !currentKey()){
@@ -1444,6 +1445,7 @@ $('#reviewBtn').onclick = async () => {
   try{
     const r = await reviewWithProgress(Object.assign({
       session_id:SID,
+      text: CURRENT_RESUME || '',
       job:$('#job').value.trim(),
       jd:$('#jd').value.trim(),
       industry:($('#industry') && $('#industry').value) || '',

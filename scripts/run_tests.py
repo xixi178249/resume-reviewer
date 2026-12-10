@@ -65,6 +65,8 @@ SUITES: list[tuple[str, list[str], str]] = [
      "行业权重：每档合计 100、金融抬岗位对口、设计抬结构、未知行业回落不崩"),
     ("score-basis", ["scripts/test_score_basis.py"],
      "算分口径：总分/复算/JSON 同一套权重、门禁与 run_reviews 都收 industry、偶数候选取较低者"),
+    ("session-resume", ["scripts/test_session_resume.py"],
+     "重启兜底：会话过期但正文带回 → 照评；没正文 → SESSION_EXPIRED 且不扣额度；页面确实带回正文"),
     ("rules", ["scripts/test_rules.py"],
      "规则透明化：分数段不跨 verdict 阈值、band_for 边界、docs/评分规则.md 与配置逐字节一致"),
     ("thin", ["scripts/test_thin_resume.py"],
