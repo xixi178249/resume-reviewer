@@ -654,6 +654,31 @@ class MobileLayoutTest(unittest.TestCase):
         self.assertIn("font-size:12px", m.group(0), "页脚字号不能低于 12px（实测 11.5px）")
 
 
+class MobileFirstScreenTest(unittest.TestCase):
+    """手机首屏：实测顶部说明占 396px，上传区被挤到 y=708（第二屏）。
+
+    修法只压解释性文字，不动按钮/输入框尺寸；这条测试钉住「别再被改回去」。
+    """
+
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def test_topbar_is_compacted_on_small_screens(self):
+        index = (self.ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        m = re.search(r"@media\s*\(max-width:\s*560px\)\s*\{", index)
+        self.assertIsNotNone(m, "缺少 560px 断点")
+        block = index[m.end():m.end() + 2000]
+        self.assertRegex(block, r"\.topbar\{padding:8px 12px 9px",
+                         "手机断点里要收紧 topbar 内边距")
+        self.assertIn("#localNote .diff-row>div{display:none}", block,
+                      "手机首屏不该整段展开「不调模型」长解释")
+        self.assertIn("#localNote::after{content:", block,
+                      "长解释压掉后要留一句结论，别让用户只剩一个标签")
+        self.assertRegex(block, r"\.drop\{padding:18px 12px",
+                         "上传热区在手机上要收紧，但保留可点面积")
+        self.assertRegex(block, r"#trustStrip\{padding:5px 8px",
+                         "可信度条在手机上要收紧")
+
+
 class RulesLimitDisclosureTest(unittest.TestCase):
     """页面上拦得住 4500 字，规则页就必须写清这个数——否则用户以为是自己写错了。"""
 

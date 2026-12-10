@@ -439,6 +439,21 @@
     .key-status.hint>span{flex:1 1 100%}
     .key-status.hint .btn{width:100%}
     .work-head{flex-direction:column;gap:8px}
+    /* 手机首屏：顶部说明会占掉近一半屏，把上传区挤到第二屏。
+       这里只压「解释性长句」，不动按钮和输入框的尺寸（手指要能点准）。*/
+    .topbar{padding:8px 12px 9px;gap:6px}
+    .tb-modes .mode-pick{gap:6px}
+    .topbar .mode-card{padding:5px 8px}
+    .topbar .mc-name{font-size:12px}
+    .topbar .mc-sub{font-size:10px;line-height:1.35}
+    #localNote{padding:6px 8px}
+    #localNote .diff-row>div{display:none}
+    #localNote::after{content:"不调模型 · 零成本 · 1~5 秒出结果";display:block;
+      margin-top:3px;font-size:11.5px;color:var(--muted)}
+    #trustStrip{padding:5px 8px;font-size:11px;gap:5px}
+    .drop{padding:18px 12px}
+    .drop-ico{width:38px;height:38px;margin-bottom:7px}
+    .drop .fmt{font-size:11px;margin-top:6px}
   }
 </style>
 </head>

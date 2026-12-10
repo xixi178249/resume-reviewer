@@ -423,7 +423,11 @@ def probe_chat(card: Card, base: str, ctx: dict) -> None:
     card.add("F13.3", "改稿工作台", "规则模式不假装会写句子（manual=True 且零补丁）",
              "PASS" if r.get("ok") and r.get("manual") and (r.get("patches") or []) == [] else "FAIL",
              f"ok={r.get('ok')} manual={r.get('manual')} patches={len(r.get('patches') or [])}")
-    edited = GOOD + "\n补充：上线后接口错误率从 1.8% 降到 0.2%，支撑日均 3000 单"
+    # 每次加一个不同后缀：--base 模式下版本链落在服务器自己的 reports/versions，
+    # 同一段「补充」上一轮已经存过，再存一次会正确返回 CHAT_UNCHANGED，
+    # 探针会把它误判成失败。加随机尾让这次一定是新内容。
+    edited = GOOD + ("\n补充：上线后接口错误率从 1.8% 降到 0.2%，"
+                     f"支撑日均 3000 单（自测 {os.urandom(3).hex()}）")
     code, e = post(base, "/api/chat/edit", {"chat_id": chat_id, "text": edited})
     # 不能写死「v2」：--base 模式下版本链落在服务器自己的 reports/versions，
     # 同一份 GOOD 上一轮探针已经跑过就是从 v2 起，硬写 2 会把正常行为判成失败。
