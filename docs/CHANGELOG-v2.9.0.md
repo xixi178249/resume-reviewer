@@ -90,15 +90,30 @@ JD 卡与对话框分开：这里是「按岗位重排」，聊天是「按你�
 
 ## 验证
 
-- 新套件 4 个：`jd-keywords`（10）、`tailor-protocol`（16）、`jd-fetch`（14）、`chat-tailor`（15）。
-- `test_web_copy.py` 加 `JdTailorCopyTest`（4 条）：JD 卡与按钮在、无 Key 的话当场说清、占位符高亮、导出走附件路由。
-- 全量 `python scripts/run_tests.py`：**40 个套件 / 878 条断言全绿**。
+- 新套件 4 个：`jd-keywords`（11）、`tailor-protocol`（16）、`jd-fetch`（14）、`chat-tailor`（15）。
+- `test_web_copy.py` 加 `JdTailorCopyTest`（5 条）：JD 卡与按钮在、无 Key 的话当场说清、
+  占位符高亮、导出走附件路由、批量勾选读的是 `data-role`（不是 `role`）。
+- 全量 `python scripts/run_tests.py`：**40 个套件 / 880 条断言全绿**；`test_web_copy.py` 74 条全绿。
 - `selfcheck --base`：新增 F15.1~F15.7（覆盖度、换 JD 不造版本、无 Key 只出清单、短 JD 拒绝、
-  `.md` 是简历正文、`.docx` 是 zip、回退同版报 `NOTHING_CHANGED`），共 50 条：PASS 49 / PARTIAL 1 / FAIL 0。
-  那 1 条 PARTIAL 是 F13.4（`--base` 模式共用 `reports/versions`，历史版本号不为 1），探针自身局限。
-- 线上逐条：`/api/health` version 2.9.0、`/chat` 有 JD 卡、`/api/chat/jd` 换 JD 报分差、
-  `/api/chat/tailor` 无 Key 回 `mode:"rules"`、`/api/jd/fetch` 拒 `http://127.0.0.1`、
-  `export?kind=docx` 是 `PK` 开头的合法 docx。
+  `.md` 是简历正文、`.docx` 是 zip、回退同版报 `NOTHING_CHANGED`），共 50 条：**PASS 50 / FAIL 0**。
+- 线上（`https://resume-reviewer-x3pf.onrender.com`，规则模式、不带 Key）：
+  - `/api/health` → `version 2.9.0`；`/changelog` 首条 v2.9.0；`/chat` 有 `#jdCard`。
+  - `/api/chat/jd` 把 168 字 JD 挂上去：`score 47 → 47`（delta 0）、`coverage 0.29`，
+    hits `["SQL","A/B"]`、gaps `["数据分析","大模型","评测集","跨部门","Prompt"]`。
+  - `/api/chat/tailor` → `mode:"rules"`、`changes:[]`、checklist 1 条（`{kind:"keywords", title, detail, fix}`）。
+  - `/api/chat/tailor/apply` 传不存在的 id → `TAILOR_EMPTY`（不会被当成「那就全改」）。
+  - `export?kind=md` 433B 正文（含「李雷」「求职意向」、不含「评审报告」）；`kind=docx` 37111B、以 `PK` 开头。
+  - `/api/jd/fetch` 打 `http://127.0.0.1:8000/x` → `JD_BLOCKED`；`file:///etc/passwd` → `JD_URL_BAD`。
+  - 390×844 实机尺寸：`scrollWidth 390`（无横向滚动）、JD 卡 372 宽、展开后 287 高、
+    `#jd` 348×76、`#btnTailor` 命中自身、`header position static`。
+
+### 联调时抓到的两个真问题
+
+1. `web/chat.html` 批量勾选查的是 `input[role=pick]`，而勾选框写的是 `dataset.role='pick'`
+   （`data-role`）——选择器永远为空，「采纳勾选的」会提交空 ids 且界面不报错。
+   已全部改为 `input[data-role=pick]`，并在 `test_web_copy.py` 钉住。
+2. `jd_keywords` 早期版本会把「大模」「模型」和「大模型」并列输出；加 `_drop_contained()`
+   丢弃被更长中文词包含的短词（`SQL`/`MySQL` 这类英文保留）。
 
 ## 没做的
 
