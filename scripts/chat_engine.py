@@ -10,15 +10,18 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
 
+import jd_keywords
 import patch_protocol
 import quality_gate
 import review as review_mod
 import rubric
 import run_eval
+import tailor_protocol
 import version_diff
 
 STAGES = ("理解", "提改法", "校验事实", "重评")
@@ -54,6 +57,33 @@ REPAIR_NOTE = """你上一次的输出没法用：{reason}
 请重新输出**完整的** JSON 对象（不要解释、不要 Markdown 代码块之外的文字、不要遗漏字段）。
 特别注意：`quote` 必须是简历里逐字存在的原文片段；`new_text` 里不许出现原文没有的数字。
 除上述要求外，其余规则保持不变。"""
+
+TAILOR_PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "tailor-v1.md"
+
+TAILOR_CTX = """## 当前简历全文
+{text}
+
+## 目标岗位
+{job}
+
+## 目标岗位 JD（完整）
+{jd}
+
+## JD 关键词比对（代码统计，可直接采信）
+已命中：{hits}
+缺口：{gaps}
+覆盖率：{coverage}
+
+## 上一轮评审发现的问题（挑和这个岗位相关的用）
+{issues}
+
+请按系统提示的硬性规则输出 JSON。只改真实存在的内容；缺数字留 [待补充：口径]。
+"""
+
+
+def tailor_system() -> str:
+    """读定向改写的系统提示。读不到就报错，不悄悄退回聊天用的那套提示。"""
+    return TAILOR_PROMPT_PATH.read_text(encoding="utf-8")
 
 
 def _num(key: str, default):
@@ -198,6 +228,9 @@ class ChatSession:
         self.history: list[dict] = []
         self.summary = {"accepted": [], "rejected": [], "pending": []}
         self.patches: list[patch_protocol.Patch] = []
+        # 定向改写待采纳的改动。和上面的 patches 分开存：
+        # 用户可能一边定向改一边聊微调，两批混在一起「采纳」就会互相串。
+        self.tailor_changes: list[patch_protocol.Patch] = []
 
     # ------------------------------------------------------------ 内部
     def current(self) -> dict:
@@ -394,17 +427,20 @@ class ChatSession:
             doc["industry"] = self.industry
         return doc, scores, quality
 
+    def _evaluate(self, text: str) -> tuple[dict, list, dict]:
+        """按当前引擎评一次分。两种引擎的分不是一把尺子，元信息里要记清楚是谁评的。"""
+        if self.config is None:
+            import local_engine
+            doc, quality = local_engine.review_text(
+                text, self.job, self.jd, industry=self.industry
+            )
+            return doc, [doc.get("overall_score")], quality
+        return self._model_review(text)
+
     def _rereview(self, record: dict, prev: dict, text: str) -> dict:
         """重评新版本并与上一版比。失败也要把原因带回去，不能只说"已更新"。"""
         try:
-            if self.config is None:
-                import local_engine
-                doc, quality = local_engine.review_text(
-                    text, self.job, self.jd, industry=self.industry
-                )
-                scores = [doc.get("overall_score")]
-            else:
-                doc, scores, quality = self._model_review(text)
+            doc, scores, quality = self._evaluate(text)
         except quality_gate.QualityGateError as exc:
             reasons = [str(p) for p in getattr(exc, "problems", [])]
             self.store.update_meta(self.doc_id, record["version"], review_status="rejected")
@@ -450,6 +486,220 @@ class ChatSession:
             "applied_status": applied_status,
             "advice": advice,
         }
+
+    # ------------------------------------------------------------ 按 JD 定向
+    def set_jd(self, jd: str) -> dict:
+        """更新目标岗位 JD 并当场重评当前版本。
+
+        为什么不新建版本：JD 不是简历内容，改 JD 不产生"新的一版简历"。
+        但分数必须跟着变——JD 决定关键词匹配与岗位贴合，用户改完 JD 看到分数
+        没动，第一反应会是"这功能没生效"。
+        """
+        self.jd = (jd or "").strip()[:6000]
+        cur = self.current()
+        before = cur.get("score")
+        try:
+            doc, _scores, quality = self._evaluate(cur["text"])
+        except quality_gate.QualityGateError as exc:
+            reasons = [str(p) for p in getattr(exc, "problems", [])]
+            self.store.update_meta(self.doc_id, cur["version"], review_status="rejected")
+            return {"ok": False, "code": "REVIEW_REJECTED",
+                    "message": "换 JD 后这一版没能通过质量门禁，分数不可信。",
+                    "reasons": reasons}
+        self.store.save_review(self.doc_id, cur["version"], doc)
+        self.store.update_meta(
+            self.doc_id, cur["version"],
+            score=doc.get("overall_score"), verdict=doc.get("verdict"),
+            review_status="ok" if quality.get("eligible") else "rejected",
+            engine="local-rules" if self.config is None else "llm",
+        )
+        kw = jd_keywords.compare(self.jd, cur["text"])
+        score = doc.get("overall_score")
+        delta = score - before if isinstance(score, int) and isinstance(before, int) else None
+        return {
+            "ok": True,
+            "version": cur["version"],
+            "jd_chars": len(self.jd),
+            "score": score,
+            "before": before,
+            "delta": delta,
+            "verdict": doc.get("verdict"),
+            "keywords": kw,
+            "coverage": kw.get("coverage"),
+        }
+
+    def tailor(self, jd: str | None = None) -> dict:
+        """按 JD 出「整份简历的定向改写」，返回待用户勾选的改动，不落版本。"""
+        if jd is not None:
+            self.jd = (jd or "").strip()[:6000]
+        text = self.current()["text"]
+        if not self.jd:
+            return {"ok": False, "code": "TAILOR_NEEDS_JD",
+                    "message": "先填目标岗位 JD：粘正文或贴招聘链接抓取。"}
+        if len(self.jd) < 80:
+            return {"ok": False, "code": "TAILOR_JD_TOO_SHORT",
+                    "message": f"JD 只有 {len(self.jd)} 字，太短了（至少 80 字），"
+                               "多半只粘了岗位名称。把职责和要求一起粘过来。"}
+        kw = jd_keywords.compare(self.jd, text)
+
+        if self.config is None:
+            import local_engine
+            doc, _q = local_engine.review_text(
+                text, self.job, self.jd, industry=self.industry
+            )
+            return {
+                "ok": True, "mode": "rules", "summary": "",
+                "changes": [], "checklist": tailor_protocol.checklist(doc, kw["gaps"]),
+                "keywords": kw, "coverage": kw.get("coverage"),
+                "version": self.current()["version"],
+                "message": "规则模式不改句子，只给缺口和位置。要逐句改写，填一个 Key 再点一次。",
+            }
+
+        doc = self.store.load_review(self.doc_id, self.current()["version"])
+        ctx = TAILOR_CTX.format(
+            text=text,
+            job=self.job or "（未填）",
+            jd=self.jd,
+            hits="、".join(kw["hits"][:12]) or "（无）",
+            gaps="、".join(kw["gaps"][:12]) or "（无）",
+            coverage=f"{kw['coverage'] * 100:.0f}%（{len(kw['hits'])}/{kw['total']}）",
+            issues=_issues_brief(doc),
+        )
+        messages = [
+            {"role": "system", "content": tailor_system()},
+            {"role": "user", "content": ctx},
+        ]
+        reason = ""
+        for attempt in (1, 2):
+            raw = run_eval.chat(messages, json_mode=True, config=self.config)
+            try:
+                summary, changes, problems = tailor_protocol.parse(raw)
+            except tailor_protocol.TailorFormatError as exc:
+                reason = str(exc)
+                if attempt == 1:
+                    messages = messages + [
+                        {"role": "assistant", "content": (raw or "")[:400]},
+                        {"role": "user", "content": REPAIR_NOTE.format(reason=reason)},
+                    ]
+                    continue
+                return {"ok": False, "code": "TAILOR_FORMAT",
+                        "message": "模型这次没按格式返回，什么都没改。再点一次试试。",
+                        "detail": reason}
+
+            patches, dropped = tailor_protocol.to_patches(text, changes)
+            if not patches:
+                return {
+                    "ok": False, "code": "TAILOR_NO_MATCH",
+                    "message": "模型给的改动在原文里一句都对不上，全部丢弃了。再点一次，或换个模型。",
+                    "dropped": dropped[:5],
+                }
+            self.tailor_changes = patches
+            return {
+                "ok": True, "mode": "model", "summary": summary,
+                "changes": tailor_protocol.to_dicts(patches, text),
+                "dropped": dropped, "problems": problems,
+                "keywords": kw, "coverage": kw.get("coverage"),
+                "version": self.current()["version"],
+            }
+        return {"ok": False, "code": "TAILOR_FORMAT", "message": "模型这次没按格式返回。"}
+
+    def apply_tailor(self, change_ids: list[str], fills: dict[str, str] | None = None) -> dict:
+        """把勾选的定向改动落成新版本，然后重评报差。"""
+        if not self.tailor_changes:
+            return {"ok": False, "code": "TAILOR_EMPTY",
+                    "message": "没有待采纳的定向改动，先点一次「定向改写」。"}
+        want = [str(i) for i in (change_ids or [])]
+        if want:
+            chosen = [p for p in self.tailor_changes if p.id in want]
+            if not chosen:
+                # 勾的编号一个都对不上：绝不能退化成「那就全改吧」，
+                # 用户点的是「只采用这几条」，多写一条都是他没同意的事实。
+                return {"ok": False, "code": "TAILOR_NO_SELECTION",
+                        "message": "勾选的编号对不上任何一条改动，什么都没写。刷新后重新出一次改写。"}
+        else:
+            chosen = list(self.tailor_changes)
+        fills = {str(k): str(v) for k, v in (fills or {}).items()}
+        if len(fills) > MAX_FILLS:
+            return {"ok": False, "code": "TOO_MANY_FILLS",
+                    "message": f"一次最多填 {MAX_FILLS} 个占位符。"}
+
+        for p in chosen:
+            for key, val in fills.items():
+                p.new_text = p.new_text.replace(key, val)
+            if fills:
+                p.needs_user_confirm = True
+
+        curr = self.current()
+        out = patch_protocol.apply_patches(
+            curr["text"], chosen, extra_numbers=_fills_to_numbers(fills)
+        )
+        # 先把"守卫到底拦了谁"算出来，再决定要不要因为占位符未填而整批回退
+        pending = tailor_protocol.pending_fills(chosen)
+        if pending and out["applied"]:
+            return {
+                "ok": False, "code": "TAILOR_NEEDS_FILL",
+                "message": f"还有 {len(pending)} 处占位符没填，填完再采纳；"
+                           "空着下载会让招聘方看到「[待补充]」。",
+                "pending": pending,
+                "blocked": out["blocked"],
+            }
+        if not out["changed"]:
+            return {
+                "ok": False, "code": "NOTHING_APPLIED",
+                "message": "这些改动一条都没能落下：" + patch_protocol.summarize(
+                    out["applied"], out["skipped"], out["blocked"]),
+                "detail": out,
+            }
+
+        record = self.store.append(
+            self.doc_id,
+            out["text"],
+            parent=curr["version"],
+            source="tailor",
+            applied_patch_ids=[a["id"] for a in out["applied"]],
+            meta={
+                "fills": fills,
+                "job": self.job,
+                "jd_chars": len(self.jd),
+                "jd_sha256": hashlib.sha256(self.jd.encode("utf-8")).hexdigest(),
+                "applied_change_ids": [a["id"] for a in out["applied"]],
+            },
+        )
+        self.tailor_changes = []
+        self.patches = []
+        result = self._rereview(record, curr, out["text"])
+        result.update({
+            "ok": True,
+            "version": record["version"],
+            "parent": curr["version"],
+            "applied": out["applied"],
+            "skipped": out["skipped"],
+            "blocked": out["blocked"],
+            "fills": fills,
+        })
+        return result
+
+    def restore(self, version: int) -> dict:
+        """回到历史版本：把旧正文追加成新版本，历史一条不删。"""
+        items = self.store.list(self.doc_id)
+        versions = [r.get("version") for r in items]
+        if version not in versions:
+            return {"ok": False, "code": "VERSION_NOT_FOUND",
+                    "message": f"没有 v{version} 这一版。",
+                    "versions": versions}
+        old = self.store.get(self.doc_id, version)
+        curr = self.current()
+        if (old.get("text") or "") == (curr.get("text") or ""):
+            return {"ok": False, "code": "NOTHING_CHANGED",
+                    "message": f"当前内容和 v{version} 一样，不用回滚。"}
+        record = self.store.append(
+            self.doc_id, old["text"], parent=curr["version"],
+            source="restore", meta={"from_version": version, "job": self.job},
+        )
+        result = self._rereview(record, curr, old["text"])
+        result.update({"ok": True, "version": record["version"],
+                       "restored_from": version, "parent": curr["version"]})
+        return result
 
     def undo(self) -> dict:
         back = self.store.undo(self.doc_id)

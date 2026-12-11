@@ -1131,11 +1131,13 @@ def ownership_upgrade(original: str, rewritten: str) -> str:
     """
     lo, vo = verb_level(original)
     ln, vn = verb_level(rewritten)
-    if not (vo and vn and ln > lo):
+    if not (vn and ln > lo):
         return ""
     if vn and vn in strip_bullet(original):
         return ""  # 原文已经这么说了
-    return f"{vo}→{vn}"
+    # 原文句首压根没有动词（「项目：某某平台，把…」），改写却给出了「主导」——
+    # 这不是换措辞，是把权属从无到有地加了一层，同样要用户点头。
+    return f"{vo or '没说'}→{vn}"
 
 
 def _check_v14(review, resume_text, errors, warnings, stats) -> None:

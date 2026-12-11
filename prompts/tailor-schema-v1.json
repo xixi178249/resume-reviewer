@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "tailor-v1",
+  "description": "JD 定向改写的输出结构。与 scripts/tailor_protocol.py::parse 的校验口径一致。",
+  "type": "object",
+  "required": ["summary", "changes"],
+  "additionalProperties": true,
+  "properties": {
+    "summary": {
+      "type": "string",
+      "maxLength": 600,
+      "description": "一句话说明这版的改写方向"
+    },
+    "changes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": ["quote", "new_text", "why", "keywords"],
+        "additionalProperties": true,
+        "properties": {
+          "quote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "原文中逐字出现的片段"
+          },
+          "new_text": {
+            "type": "string",
+            "maxLength": 400,
+            "description": "替换文本；空串表示删除该句纯自评"
+          },
+          "why": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "为什么改，指向 JD 的哪条要求"
+          },
+          "keywords": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {"type": "string", "maxLength": 24},
+            "description": "这条改动实际命中的 JD 关键词"
+          }
+        }
+      }
+    }
+  }
+}

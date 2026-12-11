@@ -102,7 +102,54 @@
   .card .acts button{border:1px solid var(--line);background:#fff;border-radius:6px;
         padding:4px 11px;font-size:12.5px;cursor:pointer}
   .card .acts button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-  .card .acts .risk{font-size:12px;color:var(--warn);font-weight:700}
+  .risk{font-size:12px;color:var(--warn);font-weight:700}
+
+  /* JD 定向改写：填 JD → 出「这条改成什么、为什么」的清单 → 勾选才写进去。
+     不做成第二个对话框：这里是「按岗位重排」，聊天是「按你说的一处一处改」，
+     两条路径混在一个输入框里，用户分不清自己刚才那句话是问 JD 还是在改稿。 */
+  .jd{border-bottom:1px solid var(--line);padding:10px 12px;background:#fcfdff}
+  .jd .jd-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .jd .jd-head strong{font-size:13px}
+  .jd .jd-head .hint{margin-left:auto;font-size:12px;color:var(--muted)}
+  .jd textarea{width:100%;min-height:76px;margin-top:8px;border:1px solid var(--line);
+       border-radius:8px;padding:8px 10px;font:13px/1.7 var(--sans);resize:vertical;
+       background:#fff;color:var(--ink)}
+  .jd .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center}
+  .jd .row input{flex:1;min-width:170px;border:1px solid var(--line);border-radius:8px;
+       padding:6px 9px;font-size:13px;background:#fff;color:var(--ink)}
+  .jd button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 11px;
+       font-size:12.5px;cursor:pointer;color:var(--ink)}
+  .jd button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .jd button:disabled{opacity:.55;cursor:default}
+  .jd .hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.7}
+  .jd .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  .chip{font-size:12px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);
+        background:#fff;color:var(--muted)}
+  .chip.hit{border-color:#bbf7d0;background:var(--ok-soft);color:var(--ok)}
+  .chip.gap{border-color:#fed7aa;background:var(--warn-soft);color:var(--warn)}
+  #tailorPanel:empty{display:none}
+  #tailorPanel .thead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  #tailorPanel .thead .hint{margin-left:auto}
+  #tailorPanel .tcard{border:1px solid var(--line);border-radius:8px;background:#fff;
+        margin-top:8px;padding:9px 10px}
+  #tailorPanel .tcard.on{border-color:#bfdbfe;background:#f8fbff}
+  #tailorPanel .tcard .hd{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+  #tailorPanel .tcard .hd input[type=checkbox]{width:15px;height:15px;margin:0}
+  #tailorPanel .tcard .acts{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  #tailorPanel .tcard .acts button{border:1px solid var(--line);background:#fff;
+        border-radius:6px;padding:4px 11px;font-size:12.5px;cursor:pointer}
+  #tailorPanel .tcard .acts button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  #tailorPanel .todo{font-size:12.5px;color:var(--muted);margin:6px 0 0;padding-left:18px;line-height:1.75}
+  #tailorPanel .todo li{margin:4px 0 10px}
+  #tailorPanel .todo strong{display:block;color:var(--ink);font-size:13px}
+  #tailorPanel .todo .todo-q{display:block;margin-top:3px;color:#4b5563;font-size:12.5px;
+        border-left:2px solid var(--line);padding-left:7px;overflow-wrap:anywhere}
+  #tailorPanel .todo .todo-fix{display:block;margin-top:3px;color:var(--ok);font-size:12.5px}
+  .veracts{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-top:1px solid var(--line)}
+  .veracts button{border:1px solid var(--line);background:#fff;border-radius:6px;
+        padding:5px 10px;font-size:12.5px;cursor:pointer;color:var(--ink)}
+  .veracts button:disabled{opacity:.5;cursor:default}
+  .veracts .hint{font-size:12px;color:var(--muted);line-height:1.65}
 
   /* 右：对话流 */
   .chat{display:flex;flex-direction:column;max-height:calc(100vh - 130px)}
@@ -190,10 +237,37 @@
   <aside class="col">
     <h2>版本时间线</h2>
     <div class="vlist" id="vlist"><div class="vempty">还没开始</div></div>
+    <div class="veracts">
+      <button id="btnExportMd">导出这版 .md</button>
+      <button id="btnExportDocx">导出这版 .docx</button>
+      <button id="btnRestore" disabled>把这一版设为当前</button>
+      <span class="hint" id="verHint">点时间线上的任意一版，可以只看不切换；要真的回到那版再点上面那个按钮（会存成新版本，旧的都还在）。</span>
+    </div>
   </aside>
 
   <!-- 中：简历正文 -->
   <main class="col">
+    <section class="jd" id="jdCard">
+      <div class="jd-head">
+        <strong>面向岗位定向改写</strong>
+        <span class="hint" id="jdMeta">还没填 JD</span>
+        <button class="ghost" id="btnJdToggle">填 JD</button>
+      </div>
+      <div id="jdBody" style="display:none">
+        <textarea id="jd" spellcheck="false"
+          placeholder="把目标岗位的 JD 粘进来（≥80 字）。或者粘招聘页链接，点「抓正文」。"></textarea>
+        <div class="row">
+          <input id="jdUrl" placeholder="https://… 招聘页链接（只抓公开页面）" autocomplete="off" />
+          <button id="btnJdFetch">抓正文</button>
+          <button id="btnJdSave">用这份 JD 重评</button>
+          <button class="primary" id="btnTailor">按 JD 出改写</button>
+        </div>
+        <div class="hint">「按 JD 出改写」只做四件事：换措辞、调顺序、补你真会的关键词、把已有事实讲清楚。
+缺数字就留 <span class="ph">[待补充：口径]</span> 让你自己填，绝不替你编。</div>
+        <div class="chips" id="jdChips"></div>
+        <div id="tailorPanel"></div>
+      </div>
+    </section>
     <div class="dhead">
       <h2>简历正文 <span class="hint" id="docMeta"></span></h2>
       <button id="btnEdit" title="自己动笔改这一版；保存后立刻按同一套规则重评并报差">自己改这一版</button>
@@ -267,6 +341,349 @@
       const o = JSON.parse(raw);
       return (o && typeof o === 'object') ? o : null;
     }catch(e){ return null; }
+  }
+
+  // ------------------------------------------------------------ JD 定向改写
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  let JD_TEXT = '';
+  try { JD_TEXT = sessionStorage.getItem('rr_jd') || ''; } catch(e){ /* 隐私模式 */ }
+  let TAILOR = null;        // 最近一轮：{mode, summary, changes, checklist, keywords, dropped}
+  let COVERAGE = null;      // 最近一次算出来的 JD 覆盖度
+
+  function setJd(text, opts){
+    JD_TEXT = String(text || '');
+    try {
+      if (JD_TEXT) sessionStorage.setItem('rr_jd', JD_TEXT);
+      else sessionStorage.removeItem('rr_jd');
+    } catch(e){ /* 隐私模式 */ }
+    const box = $('#jd');
+    if (box) box.value = JD_TEXT;
+    renderJdMeta();
+    if (!opts || !opts.keepOpen){
+      // 有 JD 就自动展开：填过的人下次进来不该再点一次「填 JD」
+      if (JD_TEXT) $('#jdBody').style.display = '';
+    }
+  }
+  function renderJdMeta(){
+    const el = $('#jdMeta');
+    if (!el) return;
+    const n = (JD_TEXT || '').trim().length;
+    el.textContent = n ? (n + ' 字' + (COVERAGE && COVERAGE.total ? ' · 覆盖 ' + Math.round((COVERAGE.coverage || 0) * 100) + '%' : ''))
+                       : '还没填 JD';
+    $('#btnJdToggle').textContent = ($('#jdBody').style.display === 'none') ? '填 JD' : '收起';
+  }
+  function renderCoverage(cov){
+    const box = $('#jdChips');
+    if (!box) return;
+    COVERAGE = cov || null;
+    if (!cov || (!(cov.hits || []).length && !(cov.gaps || []).length)){ box.innerHTML = ''; renderJdMeta(); return; }
+    const out = [];
+    (cov.hits || []).forEach(k => out.push('<span class="chip hit">有 · ' + esc(k) + '</span>'));
+    (cov.gaps || []).forEach(k => out.push('<span class="chip gap">缺 · ' + esc(k) + '</span>'));
+    if (cov.total) out.push('<span class="chip">JD 关键词 ' + cov.total + ' 个 · 命中 ' + Math.round((cov.coverage || 0) * 100) + '%</span>');
+    box.innerHTML = out.join('');
+    renderJdMeta();
+  }
+
+  // 一张改动卡：勾选 + 原文/新文对照 + 为什么 + 占位符填值。
+  function tailorCard(c){
+    const card = document.createElement('div');
+    card.className = 'tcard';
+    card.dataset.cid = c.id;
+    const hd = document.createElement('div');
+    hd.className = 'hd';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    // 动了事实强度的默认不勾：这条必须用户自己认领，不能顺手带进去
+    cb.checked = !c.needs_user_confirm;
+    cb.dataset.role = 'pick';
+    hd.appendChild(cb);
+    hd.insertAdjacentHTML('beforeend',
+      '<strong>[' + esc(c.id) + ']</strong>'
+      + '<span class="tag">' + esc(c.category === 'layout' ? '排版' : '内容') + '</span>'
+      + (c.needs_user_confirm ? '<span class="tag warn">需你确认</span>' : '')
+      + (c.needs_fill ? '<span class="tag warn">有占位符</span>' : ''));
+    card.appendChild(hd);
+
+    const pair = document.createElement('div');
+    pair.className = 'pair';
+    pair.innerHTML = '<div><div class="k">原文</div><div class="old"></div></div>'
+                   + '<div><div class="k">新文</div><div class="new"></div></div>';
+    markPh(pair.querySelector('.old'), c.quote || '—');
+    markPh(pair.querySelector('.new'), c.new_text || '');
+    card.appendChild(pair);
+
+    if (c.why){
+      const w = document.createElement('div');
+      w.className = 'why';
+      w.textContent = '为什么：' + c.why;
+      card.appendChild(w);
+    }
+    if ((c.keywords || []).length){
+      const k = document.createElement('div');
+      k.className = 'why';
+      k.textContent = '用上的 JD 词：' + c.keywords.join('、');
+      card.appendChild(k);
+    }
+    if ((c.issues || []).length){
+      const w = document.createElement('div');
+      w.className = 'why';
+      w.textContent = '守卫提示：' + c.issues.map(x => x.message || x.kind).join('；');
+      card.appendChild(w);
+    }
+
+    const keys = placeholderKeys(c.new_text);
+    if (keys.length){
+      const box = document.createElement('div');
+      box.className = 'fills';
+      keys.forEach(k => {
+        const lab = document.createElement('label');
+        const span = document.createElement('span');
+        span.textContent = k.replace(/[«»\[\]｛｝]/g, '');
+        const inp = document.createElement('input');
+        inp.placeholder = '我填…';
+        inp.dataset.k = k;
+        lab.appendChild(span); lab.appendChild(inp);
+        box.appendChild(lab);
+      });
+      card.appendChild(box);
+    }
+
+    const acts = document.createElement('div');
+    acts.className = 'acts';
+    const btn = document.createElement('button');
+    btn.className = 'primary';
+    btn.textContent = '只采用这条';
+    btn.dataset.role = 'apply-one';
+    acts.appendChild(btn);
+    if (c.needs_user_confirm) acts.insertAdjacentHTML('beforeend', '<span class="risk">这条改了事实强度，采用前确认属实</span>');
+    card.appendChild(acts);
+
+    cb.onchange = () => card.classList.toggle('on', cb.checked);
+    card.classList.toggle('on', cb.checked);
+    btn.onclick = () => tailorApply([c.id]);
+    return card;
+  }
+
+  function renderTailor(out){
+    TAILOR = out || null;
+    const host = $('#tailorPanel');
+    host.innerHTML = '';
+    if (!out || !out.ok) return;
+    const head = document.createElement('div');
+    head.className = 'thead';
+    const changes = out.changes || [];
+    if (out.mode === 'rules' || !changes.length){
+      head.innerHTML = '<strong>' + (out.mode === 'rules' ? '没有 Key：只能出缺口清单' : '这轮没有可落的改动')
+        + '</strong><span class="hint">' + esc(out.summary || '') + '</span>';
+    } else {
+      head.innerHTML = '<strong>' + changes.length + ' 条定向改动</strong>'
+        + '<span class="hint">' + esc(out.summary || '') + '</span>';
+    }
+    host.appendChild(head);
+
+    if (out.mode === 'rules'){
+      const ul = document.createElement('ul');
+      ul.className = 'todo';
+      (out.checklist || []).forEach(item => {
+        const li = document.createElement('li');
+        // 三段分开排：原标题+证据挤成一行时，读起来像「标题还没说完」，
+        // 而「证据」其实是简历里的原句引用，必须能一眼分出来。
+        li.innerHTML = '<strong>' + esc(item.title) + '</strong>'
+          + (item.detail ? '<span class="todo-q">现状：' + esc(item.detail) + '</span>' : '')
+          + (item.fix ? '<span class="todo-fix">这样改：' + esc(item.fix) + '</span>' : '');
+        ul.appendChild(li);
+      });
+      host.appendChild(ul);
+      const tip = document.createElement('div');
+      tip.className = 'hint';
+      tip.textContent = '想让它真的替你改句子，把 API Key 填到页首（可选，只存在本标签页）。';
+      host.appendChild(tip);
+      return;
+    }
+
+    changes.forEach(c => host.appendChild(tailorCard(c)));
+    const bar = document.createElement('div');
+    bar.className = 'row';
+    bar.style.marginTop = '10px';
+    bar.innerHTML = '<button class="primary" id="btnTailorAll">采纳勾选的</button>'
+      + '<button id="btnTailorClear">全不选</button>'
+      + '<span class="hint" id="tailorHint">勾选后点左边按钮：会写成一个新版本，并立刻重评报差。原版永远不会被覆盖。</span>';
+    host.appendChild(bar);
+    $('#btnTailorAll').onclick = () => {
+      const ids = Array.from(host.querySelectorAll('.tcard')).filter(card => {
+        const cb = card.querySelector('input[data-role=pick]');
+        return cb && cb.checked;
+      }).map(card => card.dataset.cid);
+      tailorApply(ids);
+    };
+    $('#btnTailorClear').onclick = () => {
+      host.querySelectorAll('.tcard').forEach(card => {
+        const cb = card.querySelector('input[data-role=pick]');
+        if (cb){ cb.checked = false; card.classList.remove('on'); }
+      });
+    };
+    if (out.dropped && out.dropped.length){
+      const d = document.createElement('div');
+      d.className = 'hint';
+      d.textContent = '有 ' + out.dropped.length + ' 条在正文里找不到原文，已丢弃（模型改写了引文就会这样）。';
+      host.appendChild(d);
+    }
+  }
+
+  async function jdFetch(){
+    const url = ($('#jdUrl').value || '').trim();
+    if (!url) return alert('先把招聘页链接粘进来');
+    $('#btnJdFetch').disabled = true;
+    setStatus('抓取招聘页…', true);
+    try {
+      const r = await api('/api/jd/fetch', { url: url });
+      if (!r.ok){ alert(r.error || '抓不到这份 JD'); return; }
+      setJd(r.text || '');
+      $('#jdBody').style.display = '';
+      renderJdMeta();
+      alert('抓到了 ' + (r.chars || (r.text || '').length) + ' 字' + (r.title ? '（' + r.title + '）' : '')
+        + '。看一眼是不是正文，再点「用这份 JD 重评」。');
+    } catch (e){
+      alert('抓取失败：' + e.message);
+    } finally {
+      $('#btnJdFetch').disabled = false;
+      setStatus('');
+    }
+  }
+
+  async function jdSave(){
+    if (!(await ensureChat())) return;
+    const text = ($('#jd').value || '').trim();
+    if (text.length < 80) return alert('JD 太短了（' + text.length + ' 字）。至少 80 字才看得出要什么。');
+    setJd(text);
+    $('#btnJdSave').disabled = true;
+    setStatus('按这份 JD 重评…（约 30~60 秒）', true);
+    try {
+      const r = await api('/api/chat/jd', { chat_id: CHAT.chat_id, jd: text });
+      if (!r.ok){ pushMsg('ai', r.error || '换 JD 失败', 'bad'); return; }
+      renderCoverage(r.keywords);
+      setDocMeta('v' + r.version + ' · ' + (DOC_TEXT || '').length + ' 字'
+        + (r.score == null ? '' : ' · ' + r.score + ' 分'));
+      pushMsg('ai', 'JD 已换（' + r.jd_chars + ' 字）。这一版按新 JD 重评：'
+        + (r.before == null ? (r.score == null ? '没打出分' : r.score + ' 分')
+           : r.before + ' → ' + (r.score == null ? '—' : r.score) + '（' + (r.delta > 0 ? '+' : '') + r.delta + '）'), 'ok');
+      if (r.before != null && r.score != null){
+        if (r.delta < 0) banner('warn', '换 JD 后分数变了：' + r.before + ' → ' + r.score
+          + '（' + r.delta + '）。这不是改坏了——同一份简历投不同岗，匹配度本来就不一样。');
+        else if (r.delta > 0) banner('ok', '换 JD 后更对上了：' + r.before + ' → ' + r.score + '（+' + r.delta + '）。');
+        else banner('warn', '换 JD 后分数没变：' + r.score + ' 分。');
+      }
+      await refreshVersions();
+    } catch (e){
+      pushMsg('ai', '换 JD 失败：' + e.message, 'bad');
+    } finally {
+      $('#btnJdSave').disabled = false;
+      setStatus('');
+    }
+  }
+
+  async function tailorRun(){
+    if (!(await ensureChat())) return;
+    const text = ($('#jd').value || '').trim();
+    if (text.length < 80) return alert('先填 JD（≥80 字），或者点「抓正文」从链接里取。');
+    setJd(text);
+    $('#btnTailor').disabled = true;
+    setStatus('按 JD 想改法…（约 30~60 秒）', true);
+    try {
+      const r = await api('/api/chat/tailor', { chat_id: CHAT.chat_id });
+      if (!r.ok){
+        pushMsg('ai', r.error || '出不了定向改写', 'bad');
+        if (r.code === 'TAILOR_NO_MATCH' && r.dropped) renderTailor(Object.assign({ ok: true }, r));
+        return;
+      }
+      renderCoverage(r.keywords);
+      renderTailor(r);
+      $('#jdBody').style.display = '';
+      if (r.mode === 'model') pushMsg('ai', '按 JD 出了 ' + (r.changes || []).length + ' 条改动，在上面勾选；不勾就什么都不写。', 'ok');
+    } catch (e){
+      pushMsg('ai', '出改写失败：' + e.message, 'bad');
+    } finally {
+      $('#btnTailor').disabled = false;
+      setStatus('');
+    }
+  }
+
+  async function tailorApply(ids){
+    if (!CHAT) return;
+    ids = (ids || []).filter(Boolean);
+    if (!ids.length) return alert('一条都没勾');
+    const fills = {};
+    const host = $('#tailorPanel');
+    ids.forEach(id => {
+      const card = host.querySelector('.tcard[data-cid="' + id + '"]');
+      if (!card) return;
+      card.querySelectorAll('.fills input').forEach(inp => {
+        const v = (inp.value || '').trim();
+        if (v) fills[inp.dataset.k] = v;
+      });
+    });
+    setStatus('写入并重评…（约 30~60 秒）', true);
+    try {
+      const r = await api('/api/chat/tailor/apply', { chat_id: CHAT.chat_id, change_ids: ids, fills: fills });
+      if (!r.ok){
+        if (r.code === 'TAILOR_NEEDS_FILL'){
+          // 占位符没填：不写，但把差哪几个说清楚
+          pushMsg('ai', r.error || '还有占位符没填', 'warn');
+          const need = r.pending || [];
+          if (need.length) pushMsg('ai', '没填的：' + need.join('、'), 'warn');
+          return;
+        }
+        pushMsg('ai', r.error || '没能写入', 'bad');
+        return;
+      }
+      (r.applied || []).forEach(a => { if (a.quote) APPLIED_QUOTES.push(a.quote); });
+      // 采纳过的从面板里拿掉，剩下的还留着
+      const done = new Set((r.applied || []).map(a => a.id));
+      ids.forEach(id => {
+        if (!done.has(id)) return;
+        const card = host.querySelector('.tcard[data-cid="' + id + '"]');
+        if (card) card.remove();
+      });
+      await showVersion(r.version);
+      VERSIONS = r.versions || VERSIONS;
+      renderVersions();
+      pushMsg('ai', '已写入 v' + r.version + (r.summary ? '：' + r.summary : ''), 'ok');
+      const score = (typeof r.score === 'number') ? r.score : null;
+      const before = (typeof r.before === 'number') ? r.before : null;
+      const delta = (typeof r.delta === 'number') ? r.delta : null;
+      if (score === null) banner('bad', '写进去了，但这次重评没通过门禁，分数不可信——可以点「撤回上一版」。');
+      else if (delta === null) banner('warn', '这一版 ' + score + ' 分。上一版没打过分，比不了分差。');
+      else if (delta < 0) banner('bad', '分数掉了：' + (before != null ? before + ' → ' : '') + score + '（' + delta + '）。改坏了可以撤回。');
+      else if (delta === 0) banner('warn', '分数没变：' + score + ' 分。');
+      else banner('ok', '分数涨了：' + (before != null ? before + ' → ' : '') + score + '（+' + delta + '）。');
+      if (r.advice) pushMsg('ai', r.advice);
+    } catch (e){
+      pushMsg('ai', '写入失败：' + e.message, 'bad');
+    } finally {
+      setStatus('');
+    }
+  }
+
+  async function refreshVersions(){
+    if (!CHAT) return;
+    const r = await api('/api/chat/versions?chat_id=' + encodeURIComponent(CHAT.chat_id), null, 'GET');
+    if (r && r.ok){ VERSIONS = r.versions || VERSIONS; renderVersions(); }
+  }
+
+  async function restoreVersion(){
+    if (!CHAT || CUR_VERSION == null) return;
+    if (!confirm('把 v' + CUR_VERSION + ' 的内容设为当前版本？会存成一个新版本，中间那些版本都还在。')) return;
+    setStatus('回到 v' + CUR_VERSION + '…', true);
+    try {
+      const r = await api('/api/chat/restore', { chat_id: CHAT.chat_id, version: CUR_VERSION });
+      if (!r.ok) return pushMsg('ai', r.error || '回不去这一版', 'bad');
+      await showVersion(r.version);
+      VERSIONS = r.versions || VERSIONS;
+      renderVersions();
+      pushMsg('ai', '已把 v' + CUR_VERSION + ' 的内容存成 v' + r.version + '。', 'ok');
+    } finally { setStatus(''); }
   }
 
   const keyEl = $('#key'), modelEl = $('#model');
@@ -351,7 +768,7 @@
       row.className = 'vrow' + (v.version === CUR_VERSION ? ' on' : '');
       const score = (v.score === null || v.score === undefined) ? '—' : v.score;
       row.innerHTML = '<span class="ver">v' + v.version + '</span>'
-        + '<span class="src">' + ({ patch:'改稿', manual:'手改', upload:'原文' }[v.source] || '原文') + '</span>'
+        + '<span class="src">' + ({ patch:'改稿', manual:'手改', upload:'原文', tailor:'定向', restore:'回退' }[v.source] || '原文') + '</span>'
         + '<span class="sc">' + score + '<small> '
         + (VERDICT_ZH[v.verdict] || v.verdict || '') + '</small></span>';
       row.onclick = () => showVersion(v.version);
@@ -373,6 +790,21 @@
       + (r.score === null || r.score === undefined ? ' · 未打分' : ' · ' + r.score + ' 分'));
     renderDoc();
     renderVersions();
+    syncVersionActs();
+  }
+
+  // 「只看」和「真的回到这版」是两件事：点时间线只是看，回退要另点一次。
+  function syncVersionActs(){
+    const latest = VERSIONS.length ? VERSIONS[VERSIONS.length - 1].version : null;
+    const btn = $('#btnRestore');
+    if (!btn) return;
+    btn.disabled = (CUR_VERSION == null || latest == null || CUR_VERSION === latest);
+    btn.textContent = (CUR_VERSION != null && latest != null && CUR_VERSION !== latest)
+      ? ('把 v' + CUR_VERSION + ' 设为当前') : '把这一版设为当前';
+    ['#btnExportMd', '#btnExportDocx'].forEach(sel => {
+      const el = $(sel);
+      if (el) el.disabled = (CUR_VERSION == null);
+    });
   }
 
   // ------------------------------------------------------------ 正文 + 补丁卡
@@ -583,7 +1015,7 @@
       // 让用户知道「改的时候是按哪个岗在改」。
       if (HANDOFF.job){
         JOB_LABEL = HANDOFF.job;
-        if (HANDOFF.jd) $('#docMeta').title = 'JD：' + HANDOFF.jd.slice(0, 200);
+        if (HANDOFF.jd) setJd(HANDOFF.jd);
       }
     }
     savePrefs();
@@ -616,6 +1048,7 @@
     clearBanner();   // 开台成功就把「先填 key」的提示收掉
     CHAT = { chat_id: r.chat_id, doc_id: r.doc_id, version: r.version };
     VERSIONS = r.versions || [];
+    if (r.keywords) renderCoverage(r.keywords);
     setDocMeta('v' + r.version + ' · ' + r.chars + ' 字');
     try{ history.replaceState(null, '', '/chat?chat_id=' + r.chat_id); }catch(e){}
     await showVersion(r.version);
@@ -810,6 +1243,29 @@
   $('#btnUndo').onclick = undo;
   $('#btnScore').onclick = score;
   $('#btnCheckKey').onclick = checkKey;
+  // --- JD 定向改写
+  $('#btnJdToggle').onclick = () => {
+    const body = $('#jdBody');
+    body.style.display = (body.style.display === 'none') ? '' : 'none';
+    renderJdMeta();
+    if (body.style.display === '') $('#jd').focus();
+  };
+  $('#btnJdFetch').onclick = jdFetch;
+  $('#btnJdSave').onclick = jdSave;
+  $('#btnTailor').onclick = tailorRun;
+  $('#btnRestore').onclick = restoreVersion;
+  ['#btnExportMd', '#btnExportDocx'].forEach((sel, i) => {
+    $(sel).onclick = () => {
+      if (!CHAT || CUR_VERSION == null) return;
+      const kind = i === 0 ? 'md' : 'docx';
+      const url = '/api/chat/export?chat_id=' + encodeURIComponent(CHAT.chat_id)
+        + '&version=' + CUR_VERSION + '&kind=' + kind;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '';
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+  });
   $('#btnDownload').onclick = () => {
     if (!DOC_TEXT) return alert('还没有可下载的正文');
     const blob = new Blob([DOC_TEXT], { type: 'text/plain;charset=utf-8' });
@@ -829,6 +1285,7 @@
   };
 
   loadPrefs();
+  setJd(JD_TEXT);
   fetch('/api/health').then(r => r.json()).then(h => {
     // 产品版本与量表版本分开写：页面上只有 v1.8 时，用户会以为那就是产品版本。
     // 产品版本与量表版本写成和评审页一样的「应用 vX · 量表 vY」：

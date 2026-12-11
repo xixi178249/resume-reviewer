@@ -693,5 +693,45 @@ class RulesLimitDisclosureTest(unittest.TestCase):
         self.assertNotIn("<h2>9.2 平台层", html, "9.2 是正文上限，平台层应是 9.3（h3）")
 
 
+class JdTailorCopyTest(unittest.TestCase):
+    """定向改写的界面必须把「没 Key 会怎样」写在按钮旁边，而不是做完才说。"""
+
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def chat(self) -> str:
+        return (self.ROOT / "web" / "chat.html").read_text(encoding="utf-8")
+
+    def test_jd_card_and_actions_exist(self):
+        s = self.chat()
+        for mark in ('id="jdCard"', 'id="jd"', 'id="btnJdFetch"', 'id="btnJdSave"',
+                     'id="btnTailor"', 'id="tailorPanel"', 'id="btnExportMd"',
+                     'id="btnExportDocx"', 'id="btnRestore"'):
+            self.assertIn(mark, s, f"工作台缺少 {mark}")
+
+    def test_no_key_path_says_so(self):
+        s = self.chat()
+        self.assertIn("没有 Key：只能出缺口清单", s,
+                      "没 Key 时必须当场说清只能出清单，不能装作会改句子")
+
+    def test_placeholder_is_highlighted(self):
+        s = self.chat()
+        self.assertIn("待补充", s, "占位符要在界面上标出来，用户才看得见哪句还缺数据")
+        self.assertIn("markPh", s)
+
+    def test_export_points_at_attachment_route(self):
+        s = self.chat()
+        self.assertIn("/api/chat/export?chat_id=", s)
+        # 前端是拼出来的 URL（'&kind=' + kind），文件里没有字面量 kind=docx
+        self.assertIn("&kind=", s)
+        self.assertIn("'docx'", s)
+
+    def test_batch_pick_reads_the_real_attribute(self):
+        # 勾选框是 dataset.role（data-role），写成 [role=pick] 时 querySelector 全落空，
+        # 「采纳勾选的」会一条都不提交，而且界面不报错——必须钉住这一处。
+        s = self.chat()
+        self.assertIn("input[data-role=pick]", s)
+        self.assertNotIn("input[role=pick]", s)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

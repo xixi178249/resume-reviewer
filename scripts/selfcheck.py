@@ -419,6 +419,7 @@ def probe_chat(card: Card, base: str, ctx: dict) -> None:
     v1_score = ((d.get("versions") or [{}])[0] or {}).get("score")
     card.add("F13.2", "改稿工作台", "规则模式开台当场打出 v1（否则第一次改完没法报差）",
              "PASS" if isinstance(v1_score, int) else "FAIL", f"v1 score={v1_score}")
+    ctx["chat_id"] = chat_id
     code, r = post(base, "/api/chat/send", {"chat_id": chat_id, "message": "实习那条怎么改"})
     card.add("F13.3", "改稿工作台", "规则模式不假装会写句子（manual=True 且零补丁）",
              "PASS" if r.get("ok") and r.get("manual") and (r.get("patches") or []) == [] else "FAIL",
@@ -442,6 +443,54 @@ def probe_chat(card: Card, base: str, ctx: dict) -> None:
              f"{code} ok={d2.get('ok')} error={(d2.get('error') or '')[:40]}")
 
 
+TAILOR_JD = """AI 产品经理（大模型应用）
+职责：负责大模型应用的产品设计；搭建评测集与评测口径。
+要求：熟悉 Prompt 设计与评测方法；有数据分析能力（SQL）；跨部门沟通。
+"""
+
+
+def probe_tailor(card: Card, base: str, ctx: dict) -> None:
+    chat_id = ctx.get("chat_id") or ""
+    if not chat_id:
+        _c, d0 = post(base, "/api/chat/start", {"text": GOOD, "jd": TAILOR_JD})
+        chat_id = d0.get("chat_id") or ""
+        ctx["chat_id"] = chat_id
+    code, j1 = post(base, "/api/chat/jd", {"chat_id": chat_id, "jd": TAILOR_JD})
+    kw = j1.get("keywords") or {}
+    card.add("F15.1", "定向改写", "给一份 JD：当场算关键词覆盖（不让用户自己对照）",
+             "PASS" if j1.get("ok") and kw.get("total") else "FAIL",
+             f"total={kw.get('total')} coverage={kw.get('coverage')} gaps={len(kw.get('gaps') or [])}")
+    code, j2 = post(base, "/api/chat/jd",
+                    {"chat_id": chat_id, "jd": TAILOR_JD + "\n加分项：写过 SQL 看板。"})
+    same = bool(j2.get("ok")) and j2.get("version") == j1.get("version")
+    card.add("F15.2", "定向改写", "换 JD 只重评当前版，不偷偷造新版本",
+             "PASS" if same else "FAIL",
+             f"v{j2.get('version')} score={j2.get('score')} delta={j2.get('delta')}")
+    code, t = post(base, "/api/chat/tailor", {"chat_id": chat_id})
+    card.add("F15.3", "定向改写", "没 key：只给「缺什么」清单，不编句子",
+             "PASS" if t.get("ok") and t.get("mode") == "rules"
+             and (t.get("changes") or []) == [] and t.get("checklist") else "FAIL",
+             f"mode={t.get('mode')} checklist={len(t.get('checklist') or [])} "
+             f"changes={len(t.get('changes') or [])}")
+    code, t2 = post(base, "/api/chat/tailor", {"chat_id": chat_id, "jd": "招产品经理"})
+    card.add("F15.4", "定向改写", "JD 太短就直说，不硬猜",
+             "PASS" if t2.get("ok") is False and t2.get("code") == "TAILOR_JD_TOO_SHORT" else "PARTIAL",
+             f"code={t2.get('code')}")
+    code, raw, _d = get(base, f"/api/chat/export?chat_id={chat_id}&kind=md")
+    body = raw.decode("utf-8", "replace")
+    card.add("F15.5", "定向改写", "导出的 .md 是简历正文，不是评审报告",
+             "PASS" if code == 200 and ("求职意向" in body or "李雷" in body)
+             and "评审报告" not in body else "FAIL", f"{code} {len(raw)}B")
+    code, rawd, _d2 = get(base, f"/api/chat/export?chat_id={chat_id}&kind=docx")
+    card.add("F15.6", "定向改写", "导出的 .docx 是真 Office 包（Word 能打开）",
+             "PASS" if code == 200 and rawd[:2] == b"PK" else "FAIL", f"{code} {len(rawd)}B")
+    cur = j2.get("version") or 1
+    code, r = post(base, "/api/chat/restore", {"chat_id": chat_id, "version": cur})
+    card.add("F15.7", "定向改写", "对当前版再「回退」是空操作，历史不许写乱",
+             "PASS" if r.get("ok") is False and r.get("code") == "NOTHING_CHANGED" else "PARTIAL",
+             f"code={r.get('code')} cur=v{cur}")
+
+
 def probe_errors(card: Card, base: str, ctx: dict) -> None:
     code, _raw, _d = get(base, "/api/nope")
     card.add("F14.1", "边界", "未知接口 404（不乱返回 HTML）", "PASS" if code == 404 else "FAIL", f"{code}")
@@ -458,7 +507,7 @@ def probe_errors(card: Card, base: str, ctx: dict) -> None:
 PROBES = [
     probe_health, probe_main_chain, probe_bands, probe_industry, probe_followup,
     probe_thin, probe_ats, probe_rules, probe_trust, probe_privacy,
-    probe_versions, probe_patch_guard, probe_chat, probe_errors,
+    probe_versions, probe_patch_guard, probe_chat, probe_tailor, probe_errors,
 ]
 
 

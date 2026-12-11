@@ -31,6 +31,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_output as check_output_mod  # noqa: E402
 import chat_engine  # noqa: E402
+import jd_fetch  # noqa: E402
+import jd_keywords  # noqa: E402
 import ingest  # noqa: E402
 import local_engine  # noqa: E402
 import rules_page  # noqa: E402
@@ -151,6 +153,9 @@ RATE_PER_HOUR = int(os.environ.get("RATE_PER_HOUR", "20"))
 # 提取是本机解析，不花钱；它和「评审」共用一个 20 次的桶时，一轮自测就能
 # 把评审额度耗光（实测 2026-12-09）。分开计，提取给更宽的上限。
 EXTRACT_PER_HOUR = int(os.environ.get("EXTRACT_PER_HOUR", "60"))
+# 抓招聘链接：这是个「让服务器访问外部地址」的功能，额度必须比评审还紧，
+# 否则它会变成一台免费代理。20 次/小时够正常求职者用一整晚。
+JD_FETCH_PER_HOUR = int(os.environ.get("JD_FETCH_PER_HOUR", "20"))
 DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "300"))
 RL = {"ips": {}, "day": "", "count": 0}
 
@@ -435,7 +440,7 @@ def allow_request(
     day = time.strftime("%Y-%m-%d")
     label = {
         "extract": "提取", "review": "评审", "review-byok": "评审",
-        "chat": "改稿", "keycheck": "验证 Key",
+        "chat": "改稿", "keycheck": "验证 Key", "jd-fetch": "抓取 JD",
     }.get(bucket, bucket)
     key = (bucket, ip)
     with RL_LOCK:
@@ -1403,6 +1408,9 @@ def api_chat_start(payload: dict) -> dict:
         # 客户端读 r.score 拿到 null，界面先显示「暂无分数」再跳。
         "score": cur.get("score"),
         "verdict": cur.get("verdict"),
+        # JD 覆盖度（命中/缺口）：开台就能把「这岗要什么、你写了什么」摆出来，
+        # 不用等用户先点一次「按 JD 出改写」。
+        "keywords": jd_keywords.compare(jd, text) if jd else None,
         "versions": versions,
     }
 
@@ -1538,6 +1546,135 @@ def api_chat_undo(payload: dict) -> dict:
         return {"ok": False, "code": "CHAT_UNDO", "error": str(exc)}
     out["versions"] = api_chat_versions({"chat_id": payload.get("chat_id")}).get("versions", [])
     return out
+
+
+def _chat_outcome(chat, out: dict, chat_id: str) -> dict:
+    """把 chat_engine 的嵌套结果摊平成前端要的字段，并补上版本时间线。"""
+    out["versions"] = api_chat_versions({"chat_id": chat_id}).get("versions", [])
+    rev = out.get("review") or {}
+    if rev:
+        cmp_ = out.get("compare") or {}
+        score_block = cmp_.get("score") or {}
+        out["score"] = rev.get("score")
+        out["verdict"] = rev.get("verdict")
+        out["before"] = score_block.get("before")
+        out["delta"] = score_block.get("delta")
+    out["mode"] = "model" if chat.config is not None else "rules"
+    out["retention"] = RETENTION
+    return out
+
+
+def api_chat_jd(payload: dict) -> dict:
+    """换目标岗位 JD：不改简历、新增版本，但分数当场重算。"""
+    item = _chat_get(payload)
+    if not item:
+        return {"ok": False, "code": "CHAT_EXPIRED", "error": "会话已过期，重新上传简历再开。"}
+    try:
+        return item["chat"].set_jd(payload.get("jd") or "")
+    except run_eval.LLMError as exc:
+        return {"ok": False, "code": exc.code, "error": exc.message, "retryable": exc.retryable}
+    except quality_gate.QualityGateError as exc:
+        return {"ok": False, "code": exc.code, "error": str(exc), "details": exc.public_details()}
+
+
+def api_chat_tailor(payload: dict) -> dict:
+    """按 JD 出定向改写（有 Key）或缺口清单（无 Key）。不落版本，等用户勾选。"""
+    item = _chat_get(payload)
+    if not item:
+        return {"ok": False, "code": "CHAT_EXPIRED", "error": "会话已过期，重新上传简历再开。"}
+    try:
+        return item["chat"].tailor(payload.get("jd") if "jd" in payload else None)
+    except run_eval.LLMError as exc:
+        return {"ok": False, "code": exc.code, "error": exc.message, "retryable": exc.retryable}
+    except quality_gate.QualityGateError as exc:
+        return {"ok": False, "code": exc.code, "error": str(exc), "details": exc.public_details()}
+
+
+def api_chat_tailor_apply(payload: dict) -> dict:
+    item = _chat_get(payload)
+    if not item:
+        return {"ok": False, "code": "CHAT_EXPIRED", "error": "会话已过期，重新上传简历再开。"}
+    chat = item["chat"]
+    ids = payload.get("change_ids") or []
+    if not isinstance(ids, list):
+        ids = []
+    fills = payload.get("fills") or {}
+    if not isinstance(fills, dict):
+        fills = {}
+    try:
+        out = chat.apply_tailor([str(i) for i in ids], {str(k): str(v) for k, v in fills.items()})
+    except run_eval.LLMError as exc:
+        return {"ok": False, "code": exc.code, "error": exc.message, "retryable": exc.retryable}
+    except version_store.VersionError as exc:
+        return {"ok": False, "code": "CHAT_VERSION", "error": str(exc)}
+    if out.get("ok"):
+        return _chat_outcome(chat, out, payload.get("chat_id"))
+    return out
+
+
+def api_chat_restore(payload: dict) -> dict:
+    """回到历史版本：追加新版本，不销毁历史。"""
+    item = _chat_get(payload)
+    if not item:
+        return {"ok": False, "code": "CHAT_EXPIRED", "error": "会话已过期，重新上传简历再开。"}
+    try:
+        version = int(payload.get("version"))
+    except (TypeError, ValueError):
+        return {"ok": False, "code": "BAD_VERSION", "error": "要回到哪一版？版本号不对。"}
+    try:
+        out = item["chat"].restore(version)
+    except run_eval.LLMError as exc:
+        return {"ok": False, "code": exc.code, "error": exc.message, "retryable": exc.retryable}
+    except version_store.VersionError as exc:
+        return {"ok": False, "code": "CHAT_VERSION", "error": str(exc)}
+    if out.get("ok"):
+        return _chat_outcome(item["chat"], out, payload.get("chat_id"))
+    return out
+
+
+def chat_export(chat_id: str, version: str = "", kind: str = "md") -> tuple[bytes, str, str]:
+    """导出某一版简历正文。返回 (data, filename, content_type)；失败抛 ValueError。"""
+    import resume_docx
+
+    item = _chat_get({"chat_id": chat_id})
+    if not item:
+        raise ValueError("会话已过期，重新上传简历再开。")
+    chat, store = item["chat"], item["store"]
+    versions = [r["version"] for r in store.list(chat.doc_id)]
+    try:
+        ver = int(version) if str(version).strip() else chat.current()["version"]
+    except ValueError:
+        raise ValueError("版本号不对。") from None
+    if ver not in versions:
+        raise ValueError(f"没有 v{ver} 这一版。")
+    text = store.get(chat.doc_id, ver)["text"]
+    name = (store.get(chat.doc_id, ver).get("name") or "").strip() or "简历"
+    name = re.sub(r'[\\/:*?"<>|\s]+', "-", name)[:40] or "简历"
+    if kind == "docx":
+        import tempfile
+        tmp = Path(tempfile.mkdtemp(prefix="chat-export-")) / "resume.docx"
+        resume_docx.write_resume_docx(text, tmp, title=name)
+        data = tmp.read_bytes()
+        try:
+            tmp.unlink()
+            tmp.parent.rmdir()
+        except OSError:
+            pass
+        return (data, f"{name}-定向版-v{ver}.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    body = f"# {name} · 定向版 v{ver}\n\n{text}\n"
+    return (body.encode("utf-8"), f"{name}-定向版-v{ver}.md",
+            "text/markdown; charset=utf-8")
+
+
+def api_jd_fetch(payload: dict) -> dict:
+    """抓招聘链接正文。所有拦截理由都原样回给用户，不写成"抓取失败"。"""
+    try:
+        return jd_fetch.fetch(payload.get("url") or "")
+    except jd_fetch.JDFetchError as exc:
+        return {"ok": False, "code": exc.code, "error": exc.message}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "code": "JD_FETCH_FAIL", "error": f"抓取失败：{exc}"}
 
 
 def _same_text(a: str, b: str) -> bool:
@@ -2054,6 +2191,30 @@ class Handler(BaseHTTPRequestHandler):
                 "chat_id": (q.get("chat_id") or [""])[0],
                 "version": (q.get("version") or [""])[0],
             }))
+        elif self.path.startswith("/api/chat/export"):
+            from urllib.parse import parse_qs, quote, urlparse
+
+            q = parse_qs(urlparse(self.path).query)
+            kind = (q.get("kind") or ["md"])[0]
+            if kind not in {"md", "docx"}:
+                kind = "md"
+            try:
+                data, name, ctype = chat_export(
+                    (q.get("chat_id") or [""])[0],
+                    (q.get("version") or [""])[0],
+                    kind,
+                )
+            except ValueError as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Disposition",
+                             f"attachment; filename*=UTF-8''{quote(name)}")
+            self.end_headers()
+            self.wfile.write(data)
         elif self.path.startswith("/api/download"):
             self._download()
         elif self.path.startswith("/api/review/stream"):
@@ -2204,6 +2365,16 @@ class Handler(BaseHTTPRequestHandler):
                     self._json({"ok": False, "code": "RATE_LIMITED", "error": why}, 429)
                     return
                 self._json(api_key_check(payload))
+            elif self.path == "/api/jd/fetch":
+                # 独立桶：抓网页和评审额度互不相干，但本身要卡得更紧
+                ok_rl, why = allow_request(
+                    _client_ip(self), 1, limit=JD_FETCH_PER_HOUR, daily=0,
+                    bucket="jd-fetch",
+                )
+                if not ok_rl:
+                    self._json({"ok": False, "code": "RATE_LIMITED", "error": why}, 429)
+                    return
+                self._json(api_jd_fetch(payload))
             elif self.path.startswith("/api/chat/"):
                 # 改稿工作台的请求全是「访客自己的 key 在花钱」，限流按自带 key 的宽松档，
                 # 但同样留一道防刷上限；step 是动作名（start/send/apply/undo/score）。
@@ -2224,6 +2395,10 @@ class Handler(BaseHTTPRequestHandler):
                     "apply": api_chat_apply,
                     "undo": api_chat_undo,
                     "score": api_chat_score,
+                    "jd": api_chat_jd,
+                    "tailor": api_chat_tailor,
+                    "tailor/apply": api_chat_tailor_apply,
+                    "restore": api_chat_restore,
                 }
                 fn = handlers.get(step)
                 if not fn:
