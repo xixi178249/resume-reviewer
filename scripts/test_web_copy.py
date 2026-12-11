@@ -732,6 +732,25 @@ class JdTailorCopyTest(unittest.TestCase):
         self.assertIn("input[data-role=pick]", s)
         self.assertNotIn("input[role=pick]", s)
 
+    def test_empty_state_shows_how_to_get_in(self):
+        # 用户反馈「没看到导入简历的入口」：直接打开 /chat 时，中栏只有一句
+        # 「先把简历贴到右边」，而右边是对话流。现在必须先给两条真实可走的路。
+        s = self.chat()
+        for mark in ('id="startCard"', 'id="linkUpload"', 'id="btnInit"',
+                     'id="initText"', "用这段正文开一版"):
+            self.assertIn(mark, s)
+        # 一条是回评审页上传文件，一条是当场粘正文——两条都要写明条件
+        self.assertIn("PDF / Word / 图片", s)
+        self.assertIn("≥120 字", s)
+
+    def test_empty_state_hides_controls_that_need_a_doc(self):
+        s = self.chat()
+        self.assertIn("main.nochat #doc", s)
+        self.assertIn(".app.nochat .veracts", s)
+        # 没开台时输入框要禁用并改占位符，否则人会对着输入框打字然后收到一句报错
+        self.assertIn("先在左边开一版简历，再让它改句子。", s)
+        self.assertIn("el.disabled = !!on", s)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

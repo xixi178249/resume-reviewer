@@ -491,6 +491,23 @@ def probe_tailor(card: Card, base: str, ctx: dict) -> None:
              f"code={r.get('code')} cur=v{cur}")
 
 
+def probe_entry(card: Card, base: str, ctx: dict) -> None:
+    # 直接打开 /chat 时必须有「怎么进来」的入口：以前只有一句「先把简历贴到右边」，
+    # 而右边是对话流，没有能贴简历的地方——用户反馈「没看到导入简历的入口」。
+    _code, raw, _d = get(base, "/chat")
+    html = raw.decode("utf-8", "replace") if isinstance(raw, (bytes, bytearray)) else str(raw or "")
+    need = ['id="startCard"', 'id="linkUpload"', 'id="btnInit"', 'id="initText"']
+    missing = [m for m in need if m not in html]
+    card.add("F16.1", "工作台入口", "空态给出两条进来的路（上传文件 / 粘正文）",
+             "PASS" if not missing else "FAIL",
+             f"缺 {missing}" if missing else f"{len(html)}B 页面含空态卡与两个入口")
+    css = ["main.nochat #doc", ".app.nochat .veracts"]
+    miss2 = [m for m in css if m not in html]
+    card.add("F16.2", "工作台入口", "没开台时收起正文区与评分按钮（不留半开状态）",
+             "PASS" if not miss2 else "FAIL",
+             f"缺 {miss2}" if miss2 else "空态开关 CSS 在")
+
+
 def probe_errors(card: Card, base: str, ctx: dict) -> None:
     code, _raw, _d = get(base, "/api/nope")
     card.add("F14.1", "边界", "未知接口 404（不乱返回 HTML）", "PASS" if code == 404 else "FAIL", f"{code}")
@@ -507,7 +524,7 @@ def probe_errors(card: Card, base: str, ctx: dict) -> None:
 PROBES = [
     probe_health, probe_main_chain, probe_bands, probe_industry, probe_followup,
     probe_thin, probe_ats, probe_rules, probe_trust, probe_privacy,
-    probe_versions, probe_patch_guard, probe_chat, probe_tailor, probe_errors,
+    probe_versions, probe_patch_guard, probe_chat, probe_tailor, probe_entry, probe_errors,
 ]
 
 

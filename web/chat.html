@@ -214,6 +214,30 @@
     .chat{max-height:none}
     .msgs{max-height:60vh}
   }
+  /* 工作台空态：直接打开 /chat（或从书签进来）时，中栏原来只有一句
+     「先把简历贴到右边」——右边是对话流，根本没有能贴简历的地方。
+     这里给出两条真实可走的路：回评审页上传文件，或当场粘正文。 */
+  .start{padding:14px 16px 16px}
+  .start h2{font-size:16px;margin:0 0 6px;padding:0;border:0;color:var(--ink);
+            font-weight:700;letter-spacing:0}
+  .start .lead{font-size:13px;color:var(--muted);margin:0 0 12px}
+  .start .opt{border-top:1px dashed var(--line);padding-top:12px;margin-top:12px}
+  .start .opt.first{border-top:0;padding-top:0;margin-top:0}
+  .start .opt strong{display:block;font-size:14px;margin-bottom:2px}
+  .start .opt .why{font-size:12.5px;color:var(--muted);margin:0 0 8px}
+  .start textarea{width:100%;min-height:104px;resize:vertical;padding:9px 10px;
+        font:13px/1.6 var(--mono);color:var(--ink);background:#fff;
+        border:1px solid var(--line);border-radius:8px}
+  .start .go{display:inline-block;margin-top:2px;padding:6px 12px;font-size:13px;
+        color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;
+        text-decoration:none}
+  .start .go:hover{border-color:var(--accent);color:var(--accent)}
+  .start .row{margin-top:8px}
+  main.nochat #jdCard,main.nochat .dhead,main.nochat #doc,
+  main.nochat #banner,main.nochat #editor{display:none !important}
+  /* 还没开台时，左上那三个「导出 / 设为当前」按了也没有对象 */
+  .app.nochat .veracts{display:none}
+  .app.nochat .vlist{max-height:none}
 </style>
 </head>
 <body>
@@ -246,7 +270,26 @@
   </aside>
 
   <!-- 中：简历正文 -->
-  <main class="col">
+  <main class="col" id="docCol">
+    <section class="start" id="startCard" style="display:none">
+      <h2>先开一版简历</h2>
+      <p class="lead">改稿工作台是在「已经有一份简历」的前提下改的。还没有的话，两条路挑一条：</p>
+      <div class="opt first">
+        <strong>有文件：PDF / Word / 图片</strong>
+        <p class="why">去评审页上传，评完点「在线改简历」——正文、问题清单、岗位会一起带过来，分数也对得上。</p>
+        <a class="go" href="/" id="linkUpload">去上传简历 →</a>
+      </div>
+      <div class="opt">
+        <strong>没有文件：直接粘正文</strong>
+        <p class="why">简历正文 ≥120 字。粘完就开一条版本链，后面每一步都存新版本，旧版不会丢。</p>
+        <textarea id="initText" spellcheck="false"
+          placeholder="粘简历正文（≥120 字）。例：&#10;李雷　求职意向：AI 产品经理&#10;工作经历 / 项目经历 / 技能，各段一行。"></textarea>
+        <div class="row">
+          <button class="primary" id="btnInit">用这段正文开一版</button>
+          <span class="hint" id="initHint"></span>
+        </div>
+      </div>
+    </section>
     <section class="jd" id="jdCard">
       <div class="jd-head">
         <strong>面向岗位定向改写</strong>
@@ -316,6 +359,7 @@
   const DELTA_ZH = { none:'事实未变', number_added:'补了数字', ownership_upgrade:'权属升级',
                      scope_change:'改了范围', wording:'只改措辞' };
 
+  const INPUT_PH = $('#input').placeholder;
   let CHAT = null;           // {chat_id, doc_id, version}
   let VERSIONS = [];
   let CUR_VERSION = null;
@@ -967,6 +1011,25 @@
     box.scrollTop = box.scrollHeight;
   }
 
+  // 空态开关：没有会话时只显示「先开一版」，把正文区/评分条收起来——
+  // 否则页面看起来像「已经开好了，只是空的」，用户找不到该从哪儿进来。
+  function showStart(on){
+    const col = $('#docCol');
+    if (col) col.classList.toggle('nochat', !!on);
+    const app = document.querySelector('.app');
+    if (app) app.classList.toggle('nochat', !!on);
+    const card = $('#startCard');
+    if (card) card.style.display = on ? '' : 'none';
+    // 没开台就别让人对着输入框打字：先开一版，再说话。
+    [['#input', INPUT_PH], ['#btnSend', null], ['#btnScore', null], ['#btnUndo', null]]
+      .forEach(([sel, ph]) => {
+        const el = $(sel);
+        if (!el) return;
+        el.disabled = !!on;
+        if (ph) el.placeholder = on ? '先在左边开一版简历，再让它改句子。' : ph;
+      });
+  }
+
   async function ensureChat(opts){
     if (CHAT) return true;
     // 刷新页面或从别处点进来时，用 URL 上的 chat_id 接着上次的版本链。
@@ -999,6 +1062,7 @@
           pushMsg('ai', '上次那 ' + keep.length + ' 条改动还没采纳，已经接回来了。', 'ok');
         }
         renderVersions();
+        showStart(false);
         return true;
       }
       if (DOC_TEXT){
@@ -1037,7 +1101,11 @@
       r = await api('/api/chat/start', payload);
     }
     setStatus('');
-    if (!r.ok){ pushMsg('ai', r.error || '开不了会话', 'bad'); return false; }
+    if (!r.ok){
+      pushMsg('ai', r.error || '开不了会话', 'bad');
+      showStart(true);   // 没开起来就把「怎么进来」摆在眼前
+      return false;
+    }
     if (r.carried_review){
       // 分数必须和刚才那份报告一致：带过来的就是那份，不重评
       const s0 = (r.score != null) ? r.score : ((r.versions && r.versions[0]) ? r.versions[0].score : null);
@@ -1046,6 +1114,7 @@
     }
     HANDOFF = null;
     clearBanner();   // 开台成功就把「先填 key」的提示收掉
+    showStart(false);
     CHAT = { chat_id: r.chat_id, doc_id: r.doc_id, version: r.version };
     VERSIONS = r.versions || [];
     if (r.keywords) renderCoverage(r.keywords);
@@ -1294,14 +1363,39 @@
       + (h.retention === 'ephemeral' ? ' · 不留历史' : '');
     // 页脚版本走服务端注入；拿不到 health 时它仍是占位符，这里不再覆盖
   }).catch(() => {});
+  // 空态里的「用这段正文开一版」：不经过上传，直接开一条版本链。
+  // 正文同时留在 sessionStorage —— 刷新或服务重启后还能拿它重开，不用再粘一遍。
+  $('#btnInit').onclick = async () => {
+    const t = ($('#initText').value || '').trim();
+    if (t.length < 120){
+      $('#initHint').textContent = '还差一点：现在 ' + t.length + ' 字，至少要 120 字。';
+      return;
+    }
+    $('#initHint').textContent = '开版本链…';
+    DOC_TEXT = t;
+    try{ sessionStorage.setItem('rr_doc_text', t); }catch(e){ /* 隐私模式 */ }
+    HANDOFF = null;
+    const ok = await ensureChat({ ignoreUrl: true });
+    $('#initHint').textContent = ok ? '' : '没开起来，原因写在右边对话里。';
+  };
+
+  const QS = new URLSearchParams(location.search);
   // 带 chat_id 进来就直接接上上次的版本链，不用再点一次「发送」
-  if (new URLSearchParams(location.search).get('chat_id')) ensureChat();
+  if (QS.get('chat_id')) ensureChat();
   // 从评审页「在线改简历」跳来的：正文、报告、岗位都接过去，直接开台
-  if (new URLSearchParams(location.search).get('from') === 'review'){
+  else if (QS.get('from') === 'review'){
     HANDOFF = readHandoff();
     if (HANDOFF) ensureChat();
-    else pushMsg('ai', '这次没有从评审页带过来简历（可能刷新过或换了标签页）。在下面粘贴正文，同样能开台。', 'warn');
+    else {
+      showStart(true);
+      pushMsg('ai', '这次没从评审页带过来简历（可能刷新过或换了标签页）。'
+        + '可以在左边粘正文开一版，或者回评审页上传文件。', 'warn');
+    }
   }
+  // 直接打开 /chat：页面里还留着正文就直接重开（刷新不该等于重新粘），
+  // 否则先把「怎么进来」摆出来，别让人对着空白页猜
+  else if ((DOC_TEXT || '').trim().length >= 120) ensureChat({ ignoreUrl: true });
+  else showStart(true);
 })();
 </script>
 <footer class="chat-foot">
