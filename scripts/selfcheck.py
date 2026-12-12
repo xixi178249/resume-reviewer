@@ -247,10 +247,22 @@ def probe_industry(card: Card, base: str, ctx: dict) -> None:
         for key, _label, _emph in rubric.list_industries():
             w = rubric.weights_for(key)
             totals.add(round(sum(db[k]["score"] * w[k] for k in w) * 20))
-    card.add("F4.1", "行业权重", "换行业：维度分不变、总分按该行业权重重算",
-             "PASS" if same_dims and len(totals) >= 2 else "FAIL",
-             f"通用={a.get('score')} 设计={b.get('score')} 维度分一致={same_dims} "
-             f"11 套权重在这份简历上能算出 {len(totals)} 个不同总分：{sorted(totals)}")
+    if da and db:
+        card.add("F4.1", "行业权重", "换行业：维度分不变、总分按该行业权重重算",
+                 "PASS" if same_dims and len(totals) >= 2 else "FAIL",
+                 f"通用={a.get('score')} 设计={b.get('score')} 维度分一致={same_dims} "
+                 f"11 套权重在这份简历上能算出 {len(totals)} 个不同总分：{sorted(totals)}")
+    else:
+        # 维度分只落盘在「跑服务的那台机器」的 reports/ 里，`--base 线上地址` 时本机读不到，
+        # 再按上一条判就会永远 FAIL（2026-12-12 线上验收撞到）。远程改校验两条能远程看见的：
+        # 权重表换了、总分跟着重算；维度分一致性只在本地 mock 基线里校验。
+        # 不在远程跑 11 个行业：/api/review 是 20 次/小时/IP，探针自己会把额度耗光。
+        wa, wb = a.get("weights") or {}, b.get("weights") or {}
+        sa, sb = a.get("score"), b.get("score")
+        ok = (isinstance(sa, int) and isinstance(sb, int) and wa != wb and sa != sb)
+        card.add("F4.1", "行业权重", "换行业：权重表变、总分跟着重算（远程读不到落盘维度分）",
+                 "PASS" if ok else "FAIL",
+                 f"通用={sa} 设计={sb} 权重不同={bool(wa and wa != wb)} 维度分一致=本地基线才校验")
     basis = next((ln for ln in (b.get("report") or "").splitlines() if ln.startswith("> 计分口径：")), "")
     card.add("F4.2", "行业权重", "报告正文写明按哪套权重算（不只写在页面上）",
              "PASS" if basis else "PARTIAL",

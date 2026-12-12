@@ -200,5 +200,33 @@ class ReportLayerTest(unittest.TestCase):
                       "报告里的口径必须是真正算出这个分数的那套权重")
 
 
+class ApiWeightsEchoTest(unittest.TestCase):
+    """接口回显层：`/api/review` 的 weights 必须是「真正用来算分的那套」（v2.10.1）。
+
+    真踩过：选「设计/创意」时总分按设计权重算出 62，而接口 weights 字段还是通用的
+    25/25/20/15/15 —— 客户端照这个字段解释「为什么掉了 2 分」，会解释反。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / "web"))
+        import server  # noqa: PLC0415
+
+        cls.server = server
+
+    def test_empty_returns_default(self):
+        self.assertEqual(self.server._weights_for_api(""), rubric.weights_for(None))
+
+    def test_selected_industry_is_echoed(self):
+        w = self.server._weights_for_api("design")
+        self.assertEqual(w, rubric.weights_for("design"))
+        self.assertNotEqual(w, rubric.weights_for(None),
+                            "设计权重等于通用权重就测不出「回错了」这件事")
+
+    def test_unknown_key_falls_back_instead_of_raising(self):
+        self.assertEqual(self.server._weights_for_api("不存在的行业"),
+                         rubric.weights_for(None))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

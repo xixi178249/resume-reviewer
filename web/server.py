@@ -798,6 +798,19 @@ def session_for_review(payload: dict) -> tuple[dict | None, dict | None]:
     }
 
 
+def _weights_for_api(industry: str | None) -> dict[str, float]:
+    """回给客户端的五维权重：认得的行业回它的，认不得（含空串）回落通用。
+
+    跟 `rubric.weights_for` 只差一点：未知键不抛。`rubric` 故意让未知行业抛错，
+    因为「按金融权重评」的承诺不能静默失效；但这里只是回显字段，脏值应当由
+    review.py 的容错分支给出「认不出，按通用算」的提示，而不是让接口 500。
+    """
+    try:
+        return dict(rubric.weights_for(industry))
+    except Exception:  # noqa: BLE001 —— RubricError 之外也不想让回显字段搞挂整次评审
+        return dict(rubric.weights_for(None))
+
+
 def api_review(payload: dict, progress=None) -> dict:
     """评审入口的外壳：只负责统计四阶段耗时，业务逻辑在 _api_review_impl。
 
@@ -1236,7 +1249,12 @@ def _api_review_impl(payload: dict, _emit_stage=None) -> dict:
         "mode": mode or ("llm" if engine == "llm" else "local"),
         # 标准版本：与 engine/model/base_url 无关，所有人同一套量表
         "rubric_version": run_eval.DEFAULT_PROMPT_VERSION,
-        "weights": dict(check_output_mod.WEIGHTS),
+        # 权重按「用户实际选的行业」回，不是永远回通用那套（v2.10.1 修）：
+        # 之前这里写死 check_output_mod.WEIGHTS，选「设计」时接口仍报通用的
+        # 25/25/20/15/15，而总分明明是按设计权重重算的——客户端拿这个字段去
+        # 解释「为什么 64 变 62」会解释反。未知行业回落通用：industry 是外部
+        # 传入的脏值，校验与提示在 review.py（它会说明「认不出，按通用算」）。
+        "weights": _weights_for_api(industry),
         "errors": [],
         "warnings": warning_msgs[:3],
         "filtered": len(quality["filtered"]),
