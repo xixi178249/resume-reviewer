@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>改稿工作台 · 重设计 demo</title>
+<link rel="stylesheet" href="demo.css">
+<style>
+  body{background:var(--bg)}
+  .top .wrap{min-height:54px}
+  @media (max-width:920px){.top .wrap{min-height:0}}
+  .score{display:inline-flex;align-items:baseline;gap:3px;font-variant-numeric:tabular-nums;
+         font-weight:700;font-size:14px;color:var(--ink)}
+  .score small{font-weight:400;color:var(--faint);font-size:11.5px}
+  .subbar{display:flex;align-items:center;gap:10px;padding:9px 20px;border-bottom:1px solid var(--line);
+          background:#fff}
+  .subbar .spacer{flex:1}
+  .tabs-m{display:none;position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line)}
+  @media (max-width:920px){
+    .wb{grid-template-columns:1fr}
+    .col{display:none}
+    .col.show{display:block}
+    .tabs-m{display:flex;gap:4px;padding:8px 10px}
+    .tabs-m button{flex:1;height:34px;border-radius:9px;border:1px solid var(--line);background:#fff;
+                   font:inherit;font-size:13px;color:var(--muted)}
+    .tabs-m button.on{background:var(--accent-soft);border-color:#cddffd;color:var(--accent-ink);font-weight:700}
+    .subbar{padding:8px 12px;flex-wrap:wrap}
+    .doc{max-height:none}
+    .chat{max-height:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="demobar">设计稿 v1 · 工作台 · 三栏改成分区，移动端用顶部页签切换 —— <b>chat.html</b></div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><span class="dot">简</span>改稿工作台</a>
+    <nav class="nav">
+      <a href="index.html">首页</a>
+      <a href="rules.html">评分规则</a>
+    </nav>
+    <span class="spacer"></span>
+    <input placeholder="API Key（可选）" style="height:32px;width:180px;border:1px solid var(--line);
+           border-radius:9px;padding:0 10px;font:13px var(--mono)">
+    <select style="height:32px;border:1px solid var(--line);border-radius:9px;background:#fff;
+            font:13px var(--sans);color:var(--ink-2);padding:0 6px">
+      <option>默认模型</option><option>deepseek-chat</option>
+    </select>
+    <button class="btn ghost-sm">测 Key</button>
+    <a class="btn ghost-sm" href="#">下载这版 .txt</a>
+  </div>
+</header>
+
+<div class="tabs-m">
+  <button data-t="ver">版本</button>
+  <button class="on" data-t="doc">正文与改动</button>
+  <button data-t="chat">对话</button>
+</div>
+
+<div class="wb">
+  <!-- 左：版本 -->
+  <aside class="pane col" data-c="ver">
+    <div class="phead"><h2>版本</h2><span class="spacer"></span><span class="hint">4 版</span></div>
+    <div class="tl">
+      <div class="v on"><span class="n">v3</span><span class="k">定向</span><span class="s">58</span></div>
+      <div class="v"><span class="n">v2</span><span class="k">改稿</span><span class="s">52</span></div>
+      <div class="v"><span class="n">v1</span><span class="k">原文</span><span class="s">47</span></div>
+    </div>
+    <div class="acts">
+      <button class="btn">导出这版 .md</button>
+      <button class="btn">导出这版 .docx</button>
+      <button class="btn" disabled>已经是这一版</button>
+      <p class="hint" style="margin:2px 0 0">点时间线上任意一版，可以只看不切换；真要回到那版，再点上面的按钮（会存成新版本，旧的都还在）。</p>
+    </div>
+  </aside>
+
+  <!-- 中：JD + 正文 -->
+  <main class="col show" data-c="doc">
+    <div class="pane">
+      <div class="dochead">
+        <span class="name">李雷-AI产品经理.md</span>
+        <span class="meta">v3 · 208 字</span>
+        <span class="badge ok">58 分</span>
+        <span class="spacer"></span>
+        <button class="btn ghost-sm">换一份简历</button>
+      </div>
+
+      <div class="jd">
+        <div class="row1">
+          <strong>目标岗位 JD</strong>
+          <span class="hint">114 字 · 覆盖 40%</span>
+          <span class="spacer"></span>
+          <button class="btn ghost-sm">改 JD</button>
+        </div>
+        <div class="chips">
+          <span class="chip hit">有 · 产品规划</span>
+          <span class="chip hit">有 · 评测</span>
+          <span class="chip gap">缺 · 大模型</span>
+          <span class="chip gap">缺 · Prompt</span>
+          <span class="chip gap">缺 · 跨部门</span>
+          <span class="chip">关键词 8 个 · 命中 3</span>
+        </div>
+      </div>
+
+      <div class="banner warn">
+        <span>这版用了 1 条带占位符的改动：「上线后故障率下降 <mark class="ph">[待补充：口径]</mark>」。数字补上再导出。</span>
+      </div>
+
+      <div class="doc">
+<h3 style="font-size:15px;margin:0 0 8px">李雷 · AI 产品经理</h3>3 年 B 端产品，做过会员、订单、投放三条线；近一年在做大模型能力的产品化落地。
+
+<b>工作经历</b>
+2023.06–至今　某电商平台 · 产品经理
+· <span class="hl">负责会员权益配置平台（大模型辅助配置校验），把运营配置流程从 3 天缩到 4 小时</span>（含审核，按 12 个活动平均）。
+· 参与订单履约重构项目，梳理 12 个下游系统的接口依赖。
+
+<b>技能</b>
+SQL、数据分析、Axure、跨部门协作
+      </div>
+
+      <div style="padding:0 16px 16px">
+        <div class="tcard">
+          <div class="r1">
+            <input type="checkbox" checked>
+            <span class="pid">p1</span>
+            <span class="chip hit">内容</span>
+            <span class="spacer" style="flex:1"></span>
+            <span class="hint">用上的词：大模型</span>
+          </div>
+          <div class="q">负责会员权益配置平台，把运营配置流程从 3 天缩到 4 小时。</div>
+          <div class="a">负责会员权益配置平台（大模型辅助配置校验），把运营配置流程从 3 天缩到 4 小时。</div>
+          <div class="lab">为什么：JD 要「大模型落地」，这条已有事实挂得上，不新增权属。</div>
+        </div>
+        <div class="tcard" style="border-color:#f3d7b3">
+          <div class="r1">
+            <input type="checkbox">
+            <span class="pid">p2</span>
+            <span class="badge warn">需你确认</span>
+            <span class="badge warn">有占位符</span>
+          </div>
+          <div class="q">参与订单履约重构项目，梳理 12 个下游系统的接口依赖。</div>
+          <div class="a">主导订单履约重构项目，梳理 12 个下游系统的接口依赖，上线后故障率下降 <mark class="ph">[待补充：口径]</mark>。</div>
+          <div class="lab">守卫提示：「参与」→「主导」是权属升级，采用前请确认属实。</div>
+          <input placeholder="待补充：口径 我填…" style="margin-top:8px;width:100%;height:32px;
+                 border:1px solid var(--line);border-radius:8px;padding:0 10px;font:13px var(--sans)">
+        </div>
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn primary">采纳勾选的</button>
+          <button class="btn">全不选</button>
+          <span class="hint">勾完点左边按钮：会写成新版本，并立刻重评报差；原版不会被覆盖。</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 右：对话 -->
+  <aside class="pane col" data-c="chat">
+    <div class="phead"><h2>对话</h2><span class="spacer"></span><span class="hint">不联网也能问规则</span></div>
+    <div class="chat">
+      <div class="msg ai"><div class="who">助手</div>这份是 v3。想改哪一段，直接说「第三行太虚」也行；想按岗位改，先把 JD 填上。</div>
+      <div class="msg me"><div class="who">我</div>会员那条能不能写出量化的影响？</div>
+      <div class="msg ai"><div class="who">助手</div>能，但你原文只有「3 天缩到 4 小时」，我不能替你造留存或 GMV。
+        两条路：① 补口径（含审核 / 12 个活动平均）；② 换成可核对的动作（校验环节从人工 2 轮变成自动 1 轮）。</div>
+      <div class="msg ai" style="background:#fff8ec;border-color:#f3d7b3"><div class="who">提示</div>
+        这条改动带占位符，采纳时会被拦住，直到你把数字填上。</div>
+    </div>
+    <div class="composer">
+      <textarea placeholder="例：把兼职那条改成有结果的写法 / 项目经历那段怎么改更像产品经理"></textarea>
+      <div class="row">
+        <button class="btn primary">发送</button>
+        <button class="btn ghost-sm">撤回上一版</button>
+        <button class="btn ghost-sm">给当前版打分</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>应用 v2.9.0 · 量表 v1.8</span>
+    <a href="index.html">返回首页</a>
+    <span class="spacer" style="flex:1"></span>
+    <span>内容只在本次会话里，关掉页面 12 小时后清空</span>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.tabs-m button').forEach(b=>{
+    b.onclick = ()=>{
+      document.querySelectorAll('.tabs-m button').forEach(x=>x.classList.toggle('on', x===b));
+      document.querySelectorAll('.col').forEach(c=>c.classList.toggle('show', c.dataset.c===b.dataset.t));
+    };
+  });
+</script>
+</body>
+</html>

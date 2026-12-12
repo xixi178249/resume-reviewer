@@ -48,43 +48,55 @@ _EMAIL_RE = re.compile(r'^[^@\s<>"\']+@[^@\s<>"\']+\.[^@\s<>"\']+$')
 # 更新日志列几版：v2.7.5 / v2.7.6 / v2.7.7 各自成文件后，只取三版会把 v2.7.4
 # 挤没，「刚发的一版」和「上一版」就看不全了。七版正好覆盖 v2.7.2 起的一串
 # （v2.8.0 进来后 v2.7.2 退到第 7 位，测试要求它仍可见——它是「能回退看一版」的下限）。
-CHANGELOG_LIMIT = 12
+CHANGELOG_LIMIT = 13
 
 _css = """
-:root{--fg:#1f2328;--muted:#5b6470;--line:#e3e6ea;--bg:#fff;--soft:#f6f7f9;--accent:#0b63c5}
+/* 与评审页同一套口径：浅灰底、白卡、一个蓝、14px 圆角。 */
+:root{--bg:#f7f8fa;--panel:#fff;--line:#e6e8ee;--ink:#0f172a;--ink-2:#2b3648;
+  --muted:#5b6472;--soft:#f4f6fa;--accent:#2563eb;--radius:14px;
+  --shadow:0 1px 2px rgba(15,23,42,.04),0 10px 26px -22px rgba(15,23,42,.3)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--soft);color:var(--fg);
-  font:15px/1.9 system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.85 system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",
   "Microsoft YaHei","Noto Sans CJK SC",sans-serif}
-main{max-width:880px;margin:24px auto 64px;background:var(--bg);border:1px solid var(--line);
-  border-radius:12px;padding:28px 32px}
-h1{font-size:24px;margin:0 0 6px;font-weight:700}
-h2{font-size:17px;margin:26px 0 8px;font-weight:700}
-.lead{color:var(--muted);margin:0 0 18px}
+main{max-width:860px;margin:28px auto 72px;background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--radius);padding:30px 34px 24px;box-shadow:var(--shadow)}
+h1{font-size:26px;margin:0 0 4px;font-weight:700;letter-spacing:-.3px;line-height:1.35}
+h2{font-size:17px;margin:28px 0 8px;font-weight:700}
+.lead{color:var(--muted);margin:0 0 18px;font-size:14px;line-height:1.8}
 ul{margin:8px 0;padding-left:22px}
-li{margin:5px 0}
-code{background:#eef0f3;border-radius:4px;padding:1px 5px;font-size:13px;
+li{margin:5px 0;color:var(--ink-2)}
+p{color:var(--ink-2)}
+strong{color:var(--ink)}
+code{background:#eef1f6;border-radius:5px;padding:1px 5px;font-size:13px;color:#1f2937;
   font-family:ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
-a{color:var(--accent)}
-.acts{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 4px}
-.btn{display:inline-block;padding:9px 18px;border-radius:8px;text-decoration:none;
-  font-weight:600;font-size:14.5px;background:var(--accent);color:#fff}
-.btn.alt{background:#eef1f5;color:var(--fg);border:1px solid var(--line)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline;color:#1d4ed8}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 4px}
+.btn{display:inline-block;padding:9px 18px;border-radius:10px;text-decoration:none;
+  font-weight:600;font-size:14px;background:var(--accent);color:#fff;
+  box-shadow:0 1px 2px rgba(37,99,235,.22)}
+.btn:hover{background:#1d4ed8;text-decoration:none;color:#fff}
+.btn.alt{background:#fff;color:var(--ink-2);border:1px solid var(--line);box-shadow:none}
+.btn.alt:hover{background:var(--soft);color:var(--ink)}
 .nf{display:inline-block;margin-right:10px;font-size:40px;font-weight:800;
   line-height:1.1;color:var(--accent);vertical-align:-4px}
-.top{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);
-  padding-bottom:14px;margin-bottom:18px;border-bottom:1px solid var(--line)}
-.top a{text-decoration:none}
-.top a:hover{text-decoration:underline}
-.entry{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.top{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);
+  padding-bottom:14px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+.top a{color:var(--ink-2)}
+.top a:hover{color:var(--accent)}
+.entry{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
 .entry:first-of-type{border-top:0;padding-top:0;margin-top:0}
-.entry h3{font-size:16px;margin:0 0 4px}
+.entry h3{font-size:16px;margin:0 0 4px;font-weight:700}
 .entry .sum{color:var(--muted);font-size:13.5px;margin:0 0 6px}
 .entry .ver{font-variant-numeric:tabular-nums;color:var(--accent);margin-right:8px}
-footer{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);
-  font-size:12.5px;color:var(--muted);line-height:1.8}
+footer{margin-top:32px;padding-top:16px;border-top:1px solid var(--line);
+  font-size:12.5px;color:var(--muted);line-height:1.9}
 .cold{margin-top:6px}
-@media (max-width:640px){main{margin:0;border:0;border-radius:0;padding:20px 16px}}
+@media (max-width:640px){
+  main{margin:0;border:0;border-radius:0;padding:20px 16px 24px;box-shadow:none}
+  h1{font-size:22px}
+}
 """
 
 
@@ -233,6 +245,16 @@ PRIVACY_BODY = """
 
 
 _FALLBACK = {
+    "v2.10.0": {
+        "title": "把整站重画了一遍",
+        "summary": "同一个蓝贯穿三页：侧栏改白底、渐变全去掉、顶栏压掉 58px、工作台三栏铺满、规则页加现扫描目录。规则版本仍是 v1.8，功能与接口没动。",
+        "bullets": [
+            "首页顶栏 246→188px（手机 269→196px），首屏上传框从 692px 提到 538px。",
+            "工作台顶栏从深色横条改白底细边，三栏改为铺满视口、各栏内部滚动。",
+            "规则页 ≥900px 加 196px 常驻目录，锚点从正文标题现扫生成，不写死。",
+            "主色回到 #2563eb，蓝紫渐变全部移除；评分规则与限制说明一个字没改。",
+        ],
+    },
     "v2.9.1": {
         "title": "工作台补上「导入简历」的入口",
         "summary": "直接打开改稿工作台时，中栏先说清两条进来的路：回评审页上传文件，或当场粘正文开一版。",

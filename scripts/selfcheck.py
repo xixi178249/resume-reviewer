@@ -411,7 +411,13 @@ def probe_patch_guard(card: Card, base: str, ctx: dict) -> None:
 def probe_chat(card: Card, base: str, ctx: dict) -> None:
     # v2.6 之前这里是「没填 key 就 CHAT_NO_KEY」——用户反馈那等于「不用 key 用不了」。
     # 现在的契约是：没 key 开规则模式，能改、能重评、能报差，只是不逐句生成改写。
-    code, d = post(base, "/api/chat/start", {"text": GOOD})
+    # --base 模式下会话和版本链落在服务器自己的 reports/versions，而开台是按内容哈希
+    # 去重的：同一份 GOOD 跑第 N 轮就是同一条链，第 11 轮必然撞 MAX_VERSIONS=10
+    # 返回 CHAT_VERSION，探针被自己上一轮的残留判死（2026-12-11 真踩到，F13.4 假红）。
+    # 每轮换一个尾标 → 每轮开一条新链，探针可重复执行。
+    tag = os.urandom(4).hex()
+    start_text = GOOD + f"\n自测副本：{tag}（每轮新建，避免撞服务器版本上限）"
+    code, d = post(base, "/api/chat/start", {"text": start_text})
     card.add("F13.1", "改稿工作台", "没填 key：开规则模式，而不是拒绝开工",
              "PASS" if d.get("ok") and d.get("mode") == "rules" else "FAIL",
              f"ok={d.get('ok')} mode={d.get('mode')} code={d.get('code')}")
@@ -424,11 +430,10 @@ def probe_chat(card: Card, base: str, ctx: dict) -> None:
     card.add("F13.3", "改稿工作台", "规则模式不假装会写句子（manual=True 且零补丁）",
              "PASS" if r.get("ok") and r.get("manual") and (r.get("patches") or []) == [] else "FAIL",
              f"ok={r.get('ok')} manual={r.get('manual')} patches={len(r.get('patches') or [])}")
-    # 每次加一个不同后缀：--base 模式下版本链落在服务器自己的 reports/versions，
-    # 同一段「补充」上一轮已经存过，再存一次会正确返回 CHAT_UNCHANGED，
-    # 探针会把它误判成失败。加随机尾让这次一定是新内容。
-    edited = GOOD + ("\n补充：上线后接口错误率从 1.8% 降到 0.2%，"
-                     f"支撑日均 3000 单（自测 {os.urandom(3).hex()}）")
+    # 同一份「补充」在不同轮次里是新内容（start_text 每轮不同），所以这里不必再加随机数；
+    # 但同一条链上一轮若跑过同样文本会返回 CHAT_UNCHANGED，加上 tag 更稳妥。
+    edited = start_text + ("\n补充：上线后接口错误率从 1.8% 降到 0.2%，"
+                           f"支撑日均 3000 单（自测 {tag}）")
     code, e = post(base, "/api/chat/edit", {"chat_id": chat_id, "text": edited})
     # 不能写死「v2」：--base 模式下版本链落在服务器自己的 reports/versions，
     # 同一份 GOOD 上一轮探针已经跑过就是从 v2 起，硬写 2 会把正常行为判成失败。

@@ -315,7 +315,8 @@ class RulesPageCssTest(unittest.TestCase):
         rules_page.reset_cache()
         page = rules_page.render()
         self.assertNotIn("{{", page, "双花括号会原样输出到浏览器，CSS 变量全线失效")
-        self.assertIn(":root{--fg", page)
+        # 只校验「:root 后紧跟单层花括号的变量定义」，变量名会随主题改，别钉死具体变量
+        self.assertRegex(page, r":root\{--[a-z]")
         self.assertNotIn("__VERSION_LABEL__", page)
         self.assertIn("应用 v", page)
 

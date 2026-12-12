@@ -40,34 +40,64 @@ SHELL = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>评分规则 · 简历评审助手</title>
 <style>
-:root{--fg:#1f2328;--muted:#5b6470;--line:#e3e6ea;--bg:#fff;--soft:#f6f7f9}
+/* 浅色工具风：底色和评审页一致（#f7f8fa），正文一张白卡，左边一根本页目录。
+   目录由页面底部的小脚本从 h2/h3 现扫，不在这里写死——正文来自 rubric.yaml，
+   章节会变，写死的目录一定会过期。 */
+:root{--bg:#f7f8fa;--panel:#fff;--line:#e6e8ee;--ink:#0f172a;--ink-2:#2b3648;
+  --muted:#5b6472;--accent:#2563eb;--soft:#f4f6fa;--radius:14px;
+  --shadow:0 1px 2px rgba(15,23,42,.04),0 10px 26px -22px rgba(15,23,42,.3)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--soft);color:var(--fg);
-  font:15px/1.9 system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.85 system-ui,-apple-system,"PingFang SC","Hiragino Sans GB",
   "Microsoft YaHei","Noto Sans CJK SC",sans-serif}
-main{max-width:880px;margin:24px auto 64px;background:var(--bg);border:1px solid var(--line);
-  border-radius:12px;padding:28px 32px}
-h1{font-size:24px;margin:0 0 18px;font-weight:700}
-h2{font-size:18px;margin:32px 0 10px;font-weight:700;padding-top:8px;border-top:1px solid var(--line)}
-h3{font-size:16px;margin:20px 0 8px;font-weight:700}
-p{margin:10px 0}
-code{background:#eef0f3;border-radius:4px;padding:1px 5px;font-size:13px;
+.wrap{max-width:1080px;margin:0 auto;padding:28px 24px 72px;
+  display:grid;grid-template-columns:196px minmax(0,1fr);gap:36px;align-items:start}
+.toc{position:sticky;top:24px;font-size:12.5px;line-height:1.55}
+.toc b{display:block;font-size:11px;letter-spacing:.7px;color:var(--muted);
+  text-transform:uppercase;margin:0 0 8px 9px}
+.toc a{display:block;color:var(--ink-2);text-decoration:none;padding:4px 0 4px 9px;
+  border-left:2px solid transparent;line-height:1.45}
+.toc a:hover{color:var(--accent);border-left-color:var(--accent)}
+.toc a.lv3{padding-left:20px;font-size:12px;color:var(--muted)}
+main{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:30px 34px 26px;box-shadow:var(--shadow);min-width:0}
+h1{font-size:26px;line-height:1.35;margin:0 0 4px;font-weight:700;letter-spacing:-.3px}
+h2{font-size:18px;margin:34px 0 10px;font-weight:700;padding-top:16px;
+  border-top:1px solid var(--line);scroll-margin-top:18px}
+h3{font-size:15.5px;margin:20px 0 8px;font-weight:700;scroll-margin-top:18px}
+p{margin:10px 0;color:var(--ink-2)}
+strong{color:var(--ink)}
+code{background:#eef1f6;border-radius:5px;padding:1px 5px;font-size:13px;color:#1f2937;
   font-family:ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
-pre{background:#0f172a;color:#e6edf6;border-radius:8px;padding:12px 14px;overflow-x:auto}
+pre{background:#0f172a;color:#e6edf6;border-radius:10px;padding:13px 15px;overflow-x:auto;
+  font-size:13px;line-height:1.7}
 pre code{background:none;color:inherit;padding:0}
-table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
-th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
-th{background:var(--soft);font-weight:700;white-space:nowrap}
-.note{background:#fff8e6;border-left:3px solid #d9a72b;padding:10px 14px;margin:14px 0;
-  border-radius:0 6px 6px 0;font-size:14px;color:#4a4132}
-ul{margin:10px 0;padding-left:22px}
-nav{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
-a{color:#0b63c5}
-.ver{font-variant-numeric:tabular-nums;color:#5b6470}
-.cold{color:#6b7280;margin-top:4px}
-@media (max-width:640px){main{margin:0;border:0;border-radius:0;padding:20px 16px}}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:700;white-space:nowrap;color:var(--ink-2)}
+tbody tr:nth-child(even){background:#fbfcfe}
+.note{background:#fffbeb;border:1px solid #fde68a;border-left:3px solid #d9a72b;
+  padding:11px 14px;margin:16px 0;border-radius:0 8px 8px 0;font-size:14px;color:#4a4132}
+ul,ol{margin:10px 0;padding-left:22px;color:var(--ink-2)}
+li{margin:4px 0}
+nav{margin-top:32px;padding-top:16px;border-top:1px solid var(--line);
+  font-size:13px;color:var(--muted);line-height:1.9}
+a{color:var(--accent)}
+a:hover{color:#1d4ed8}
+.ver{font-variant-numeric:tabular-nums;color:var(--muted)}
+.cold{color:var(--muted);margin-top:4px;font-size:12.5px}
+@media (max-width:900px){
+  .wrap{grid-template-columns:1fr;gap:0;padding:0}
+  .toc{display:none}
+  main{border:0;border-radius:0;padding:20px 16px 24px;box-shadow:none}
+  h1{font-size:22px}
+  table{font-size:12.5px}
+  th,td{padding:6px 8px}
+}
 </style></head>
-<body><main>
+<body><div class="wrap">
+<aside class="toc" id="toc" aria-label="本页目录"></aside>
+<main>
 __BODY__
 <nav>这份表随 <code>config/rubric.yaml</code> 生成 ·
 <a href="/">回评审页</a> · <a href="/chat">在线改简历</a> ·
@@ -76,7 +106,24 @@ __BODY__
 <div class="ver">__VERSION_LABEL__</div>
 <div class="cold">在线版首次打开约 1 分钟（免费实例冷启动），之后很快。</div>
 </nav>
-</main></body></html>"""
+</main>
+</div>
+<script>
+(function(){
+  var toc=document.getElementById('toc'); if(!toc||!toc.appendChild) return;
+  var hs=document.querySelectorAll('main h2, main h3');
+  if(hs.length<3){ toc.style.display='none'; return; }
+  var b=document.createElement('b'); b.textContent='本页目录'; toc.appendChild(b);
+  for(var i=0;i<hs.length;i++){
+    var h=hs[i]; if(!h.id) h.id='sec-'+i;
+    var a=document.createElement('a');
+    a.href='#'+h.id; a.textContent=(h.textContent||'').trim();
+    if(h.tagName==='H3') a.className='lv3';
+    toc.appendChild(a);
+  }
+})();
+</script>
+</body></html>"""
 
 MISSING = (
     "<p>评分规则文档不可用：既没带上 <code>docs/评分规则.md</code>，"

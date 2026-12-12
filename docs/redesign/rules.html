@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>评分规则 · 重设计 demo</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+
+<div class="demobar">设计稿 v1 · 规则 / 隐私 / 更新日志 · 左侧目录常驻 —— <b>rules.html</b></div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><span class="dot">简</span>简历评审助手</a>
+    <nav class="nav">
+      <a href="index.html">首页</a>
+      <a href="chat.html">工作台</a>
+    </nav>
+    <span class="spacer"></span>
+    <a class="btn" href="index.html">评一份简历</a>
+  </div>
+</header>
+
+<div class="wrap legal">
+  <nav class="toc">
+    <a class="on" href="#s1">1 这份量表怎么用</a>
+    <a href="#s2">2 五个维度</a>
+    <a href="#s3">3 分数怎么算</a>
+    <a href="#s4">4 通过线</a>
+    <a href="#limits">5 正文上限</a>
+    <a href="#privacy">6 隐私</a>
+    <a href="#changelog">7 更新日志</a>
+  </nav>
+
+  <main class="prose">
+    <h1>评分规则</h1>
+    <div class="updated">量表 v1.8 · 应用 v2.9.0 · 最近更新 2026-12-11</div>
+
+    <div class="callout">所有分数都是核算出来的，不是「感觉」。报告里给了权重、每维得分和一行复算式子；
+      同一份简历、同一个岗位，任何时候算出来都一样。</div>
+
+    <h2 id="s1">1 这份量表怎么用</h2>
+    <p>它只回答一个问题：<b>这份简历投这个岗位，值不值得进下一轮</b>。它不预测面试结果，也不评价你这个人。</p>
+    <ul>
+      <li>不填岗位也能评，这时「岗位匹配」按通用口径给分，参考价值会低一些。</li>
+      <li>分数低于通过线不代表简历差，只代表「按这个岗位的要求，证据还不够」。</li>
+      <li>想改分，改事实和口径，不要改措辞骗分——面试时会问。</li>
+    </ul>
+
+    <h2 id="s2">2 五个维度</h2>
+    <table>
+      <thead><tr><th>维度</th><th>看什么</th><th>常见扣分</th></tr></thead>
+      <tbody>
+        <tr><td>岗位匹配</td><td>JD 里的硬要求，简历里有没有对应事实</td><td>关键词一个没出现；行业经验对不上</td></tr>
+        <tr><td>成果影响</td><td>动作产生了什么变化，变化有多大</td><td>只写职责不写结果；结果没有口径</td></tr>
+        <tr><td>证据质量</td><td>数字能不能核对，来源说不说得清</td><td>数字孤零零；把团队成果写成个人成果</td></tr>
+        <tr><td>结构表达</td><td>别人 30 秒能不能扫到重点</td><td>段落过长；一行里塞三件事</td></tr>
+        <tr><td>竞争强度</td><td>同等候选人里，这份的区分度</td><td>全是通用描述；没有可复述的细节</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="s3">3 分数怎么算</h2>
+    <p>每维 1~5 分，按权重加权后乘 20 得到百分制：</p>
+    <p><code>总分 = (Σ 维度分 × 权重) × 20</code></p>
+    <table>
+      <thead><tr><th>维度</th><th>通用权重</th><th>技术岗</th><th>设计岗</th></tr></thead>
+      <tbody>
+        <tr><td>岗位匹配</td><td>0.25</td><td>0.27</td><td>0.22</td></tr>
+        <tr><td>成果影响</td><td>0.22</td><td>0.26</td><td>0.18</td></tr>
+        <tr><td>证据质量</td><td>0.20</td><td>0.20</td><td>0.18</td></tr>
+        <tr><td>结构表达</td><td>0.18</td><td>0.12</td><td>0.27</td></tr>
+        <tr><td>竞争强度</td><td>0.15</td><td>0.15</td><td>0.15</td></tr>
+      </tbody>
+    </table>
+    <p>报告底部的复算行就是这条式子，四个数一乘一加，应该等于总分。对不上就是 bug，直接报给我们。</p>
+
+    <h2 id="s4">4 通过线</h2>
+    <ul>
+      <li><b>≥ 75</b>：可以投，重点打磨面试讲述。</li>
+      <li><b>60 ~ 74</b>：能进池子，但大概率被更具体的人挤掉。</li>
+      <li><b>&lt; 60</b>：先把事实和口径补齐，改措辞没用。</li>
+    </ul>
+
+    <h2 id="limits">5 正文上限</h2>
+    <p>超过上限会先拦住，避免把一份 12 页的作品集当简历评：</p>
+    <table>
+      <thead><tr><th>项</th><th>上限</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>正文字数</td><td>4500 字</td><td>按解析后的纯文本算，含标点</td></tr>
+        <tr><td>页数</td><td>5 页</td><td>PDF / Word 按实际页数</td></tr>
+        <tr><td>每页均摊</td><td>900 字</td><td>超了不报错，但会提示「太密」</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="privacy">6 隐私</h2>
+    <p>简历只在评审期间存在服务器内存里，会话 12 小时后清空；日志只记长度和内容哈希，不记正文。</p>
+    <ul>
+      <li>API Key 只存在你的浏览器，请求时随报文带给模型服务商，我们不落盘。</li>
+      <li>文件在你的浏览器里解析成文字，服务器收不到原始文件。</li>
+      <li>要彻底删除，把页面关掉即可；想立刻清，点工作台里的「清空会话」。</li>
+    </ul>
+
+    <h2 id="changelog">7 更新日志</h2>
+    <p><b>v2.9.0</b> <span class="hint">2026-12-11</span><br>
+      按岗位 JD 定向改写：粘 JD 或贴招聘链接，逐条勾选采纳，导出 Markdown / Word；改动带守卫，权属升级要你确认。</p>
+    <p><b>v2.8.3</b> <span class="hint">2026-12-10</span><br>
+      手机上首屏不再被顶栏挤掉；上传热区上移。</p>
+  </main>
+</div>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>应用 v2.9.0 · 量表 v1.8</span>
+    <a href="index.html">首页</a>
+    <a href="chat.html">工作台</a>
+    <span class="spacer" style="flex:1"></span>
+    <span>口径有问题？开个 Issue，我们把式子改清楚。</span>
+  </div>
+</footer>
+
+</body>
+</html>

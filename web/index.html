@@ -402,6 +402,78 @@
   .tb-more summary{cursor:pointer;font-size:11.5px;color:var(--accent);font-weight:500}
   .tb-adv{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:9px}
 
+  /* ---------- 视觉口径（v2.10）----------
+     深色侧栏 + 蓝紫渐变是「作品集」的味道，不是「工具」的味道。这一层只改观感，
+     不动任何结构：底色提亮到 #f7f8fa、侧栏改白、主色只留 #2563eb、渐变一律拍平，
+     圆角/描边/阴影收敛成一套，字号仍沿用上面的字阶。响应式规则在下面，优先级更高。 */
+  :root{
+    --bg:#f7f8fa; --panel:#fff; --line:#e6e8ee; --ink-2:#2b3648;
+    --accent-700:#1d4ed8; --accent-weak:#eef4ff; --accent-line:#dbe7ff;
+    --radius:14px; --shadow-sm:0 1px 2px rgba(15,23,42,.05);
+    --shadow:0 1px 2px rgba(15,23,42,.04),0 10px 26px -20px rgba(15,23,42,.28);
+  }
+  body{background:var(--bg)}
+  .app{grid-template-columns:228px minmax(0,1fr) 428px}
+
+  /* 浅色侧栏 */
+  .side{background:var(--panel);border-right:1px solid var(--line);color:var(--ink-2);padding:16px 12px;gap:12px}
+  .brand{color:var(--ink)}
+  .brand .logo{background:var(--accent);box-shadow:0 1px 2px rgba(37,99,235,.35)}
+  .brand small{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav{color:var(--ink-2);font-weight:500}
+  .nav:hover{background:#f4f6fa;color:var(--ink)}
+  .nav.on{background:var(--accent-weak);color:var(--accent-700);border-color:var(--accent-line);font-weight:600}
+  .side-sep{background:var(--line);margin:0 6px}
+  .side-label{color:var(--muted)}
+  .hist-item{color:var(--ink-2)}
+  .hist-item:hover{background:#f6f8fb;color:var(--ink)}
+  .hist-item .hist-sub,.hist-item .sc{color:var(--muted)}
+  .hist-item .dot{background:#c3cad6}
+  .hist-del{color:#8b95a3}
+  .hist-del:hover{background:#fef2f2;color:#b42318}
+  .hist-empty,.hist-retry{color:var(--muted)}
+  .hist-retry{border-color:var(--line);color:var(--ink-2)}
+  .hist-retry:hover{background:#f6f8fb}
+  .side-foot{color:var(--muted);border-top-color:var(--line)}
+  .side-foot b{color:var(--ink-2)}
+  .side-foot a{color:var(--ink-2);border-bottom-color:#cbd3e0}
+  .side-foot a:hover{color:var(--accent-700);border-bottom-color:var(--accent)}
+  .foot-ver,.foot-cold{color:var(--muted)}
+  .hist-sheet{background:var(--panel);border-left:1px solid var(--line);box-shadow:-30px 0 70px -40px rgba(15,23,42,.4)}
+  .hist-sheet-head{color:var(--ink)}
+  .hist-close{color:var(--ink-2);border-color:var(--line)}
+  .hist-close:hover{background:#f6f8fb}
+
+  /* 主色只留一个蓝，渐变拍平 */
+  .btn{background:var(--accent);border-radius:10px;box-shadow:0 1px 2px rgba(37,99,235,.22)}
+  .btn:hover:not(:disabled){background:var(--accent-700);filter:none}
+  .btn.ghost{box-shadow:none}
+  .btnlink{border-radius:10px}
+  .badge{background:var(--accent-weak);color:var(--accent-700)}
+  .badge.purple{background:#f1f5f9;color:#475569}
+  .card{border-radius:var(--radius);border-color:var(--line);box-shadow:var(--shadow)}
+  .toolkit{border-color:#e2e8f2;box-shadow:var(--shadow)}
+  .tk-head{color:var(--accent-700)}
+  .tk-dot{background:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.14)}
+  .today-box{background:#f4f8ff;border-color:var(--accent-line)}
+  .today-label{color:var(--accent-700)}
+  .drop{border-radius:var(--radius);background:#fcfdff}
+  .topbar{padding:11px 22px 12px;
+    grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:9px 18px}
+  /* 说明块挪到评测方式右边：原来它独占一整行，把顶栏撑到 250px，
+     首屏第一眼全是字。宽屏两栏并排，窄屏再落回单栏。
+     （要压过上面的 .topbar #localNote{grid-column:1/-1}，这里带同样的 .topbar 前缀） */
+  .topbar #localNote{grid-column:2;margin-top:1px;width:auto}
+  .tb-key{grid-column:2}
+  @media (max-width:1180px){
+    .topbar #localNote,.tb-key{grid-column:1/-1}
+    .topbar #localNote{width:100%}
+  }
+  .work{padding:24px 28px 24px}
+  .work-head h1{font-size:22px;letter-spacing:-.4px}
+  .work-head p{font-size:13px;line-height:1.7}
+  .preview-col{background:#f2f4f8}
+
   /* ---------- 响应式 ---------- */
   @media (max-width:1180px){
   .rr-note-more{display:none}
@@ -442,6 +514,13 @@
     /* 手机首屏：顶部说明会占掉近一半屏，把上传区挤到第二屏。
        这里只压「解释性长句」，不动按钮和输入框的尺寸（手指要能点准）。*/
     .topbar{padding:8px 12px 9px;gap:6px}
+    /* 手机首屏先给「怎么评」和上传，解释性块让位：
+       评测方式的说明在卡片里已有，选完的重复标签与长段解释收成一行。 */
+    .topbar .tb-label{display:none}
+    #localNote{padding:7px 9px;margin-top:0}
+    #localNote .diff-row{display:none}
+    .tb-more{display:none}
+    #trustStrip{margin-bottom:6px}
     .tb-modes .mode-pick{gap:6px}
     .topbar .mode-card{padding:5px 8px}
     .topbar .mc-name{font-size:12px}

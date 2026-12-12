@@ -165,8 +165,9 @@
   .msg .body.ok{background:var(--ok-soft);color:var(--ok);border:1px solid #bbf7d0}
   .msg .body.warn{background:var(--warn-soft);color:var(--warn);border:1px solid #fde68a}
   .composer{border-top:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:8px}
-  .composer textarea{width:100%;min-height:64px;max-height:180px;resize:vertical;
-        border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+  .composer textarea{width:100%;min-height:88px;max-height:180px;resize:vertical;
+        border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;
+        line-height:1.6;overflow:auto}
   .composer .row{display:flex;gap:8px;align-items:center}
   .composer button{border:0;border-radius:6px;background:var(--accent);color:#fff;
         padding:7px 14px;font-size:13px;cursor:pointer}
@@ -195,6 +196,42 @@
         border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;
         vertical-align:-2px;margin-right:6px}
   @keyframes sp{to{transform:rotate(360deg)}}
+  /* ---------- 视觉口径（v2.10）----------
+     顶栏原来是一整条深蓝黑，和下面白卡之间像两个产品拼在一起；
+     这里改成白底细边、压成一条工具栏，主色只留一个蓝，圆角收成 12/9。 */
+  :root{--bg:#f7f8fa;--line:#e6e8ee;--ink-2:#2b3648;--radius:12px}
+  body{background:var(--bg)}
+  header{position:sticky;top:0;z-index:20;background:#fff;color:var(--ink);
+         border-bottom:1px solid var(--line);padding:9px 18px;gap:10px}
+  header h1{font-size:15px;letter-spacing:-.2px}
+  header a{color:var(--muted)}
+  header a:hover{color:var(--accent)}
+  header input,header select{border:1px solid var(--line);background:#fff;color:var(--ink);
+        border-radius:9px;padding:5px 9px}
+  header input:focus,header select:focus{outline:0;border-color:var(--accent);
+        box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+  header button{border-radius:9px;background:var(--accent);padding:6px 12px}
+  header button:hover{background:#1d4ed8}
+  header button.ghost{background:#fff;border:1px solid var(--line);color:var(--ink-2)}
+  header button.ghost:hover{background:#f6f8fb;border-color:#cbd3e0;color:var(--ink)}
+  header .note{color:var(--muted);border-left:1px solid var(--line)}
+  .col{border-radius:var(--radius);box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .col h2{color:var(--muted);font-size:12.5px;letter-spacing:.2px}
+  .vrow.on{background:var(--accent-soft)}
+  .jd{background:#fcfdff}
+  .chat-foot .cold{color:var(--muted)}
+  .chat-foot a{color:var(--accent)}
+  /* 三栏铺满视口：原来每栏按内容高度收缩，1440 下正文只有 560px 高，
+     下面是一大片空白，像没加载完。宽屏让栏位吃满，滚动条落在栏内。 */
+  @media (min-width:921px){
+    .app{min-height:calc(100vh - 116px);align-items:stretch}
+    .col{display:flex;flex-direction:column;min-height:0}
+    .vlist{max-height:none;flex:1;min-height:0}
+    .doc{max-height:none;flex:1;min-height:0}
+    .chat{flex:1;min-height:0}
+    .msgs{flex:1;min-height:0;max-height:none}
+  }
+
   /* 平板：只缩列宽，仍是三栏 */
   @media (max-width:1180px){
     .app{grid-template-columns:200px minmax(0,1fr) 340px}

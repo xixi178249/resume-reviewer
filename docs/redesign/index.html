@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>简历评审助手 · 重设计 demo（首页）</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+
+<div class="demobar">设计稿 v1 · 首页 · 只看效果，不动线上页面 —— <b>demo.css + index.html</b></div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><span class="dot">简</span>简历评审助手</a>
+    <nav class="nav">
+      <a href="rules.html">评分规则</a>
+      <a href="rules.html#privacy">隐私</a>
+      <a href="rules.html#changelog">更新日志</a>
+    </nav>
+    <span class="spacer"></span>
+    <span class="ver">v2.9.0</span>
+    <a class="btn" href="chat.html">打开工作台</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap grid">
+    <div>
+      <div class="eyebrow">免费 · 不用注册</div>
+      <h1>简历评完，<br><em>顺手改成能投的版本</em></h1>
+      <p class="sub">先看它在这个岗位上卡在哪——分怎么算的、缺哪些词、哪句话该重写，
+        一条条列出来；改的时候只动措辞和顺序，不替你编数字。</p>
+      <ul class="points">
+        <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M3 8.5 6.2 12 13 4.5" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          五维分 + 复算行：报告里的分和 JSON 一定对得上</li>
+        <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M3 8.5 6.2 12 13 4.5" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          没有 API Key 也能用，规则引擎当场出结果</li>
+        <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M3 8.5 6.2 12 13 4.5" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          每次改动都留一版，改坏了点一下回退</li>
+      </ul>
+      <div class="cta btn-row">
+        <a class="btn primary lg" href="#upload">上传简历，先看一眼</a>
+        <a class="btn lg" href="rules.html">评分规则是怎样的</a>
+      </div>
+    </div>
+
+    <div class="card upload" id="upload">
+      <div class="drop">
+        <div class="ico">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0 4 4m-4-4L8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </div>
+        <div class="big">把简历拖进来，或点这里选</div>
+        <div class="small">PDF、Word、图片、txt 都行 · 超过 5 页会被拦住</div>
+        <div class="fmt">文件不出你的浏览器，服务器只留评审结果</div>
+      </div>
+
+      <div class="or">或者直接粘正文</div>
+      <textarea placeholder="把简历正文粘在这里。学校、经历、技能，有任意两块就能评。"></textarea>
+
+      <div class="foot">
+        <div class="mode">
+          <button class="on">规则引擎 · 免费</button>
+          <button>模型精修 · 需 Key</button>
+        </div>
+        <button class="btn primary">开始评审</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="steps">
+      <div class="step">
+        <div class="no">1</div>
+        <h3>上传或粘一段正文</h3>
+        <p>文件在本地解析成文字再发出去，服务器只存评审结果，不存你的简历。</p>
+      </div>
+      <div class="step">
+        <div class="no">2</div>
+        <h3>看清到底卡在哪</h3>
+        <p>五维分、权重、复算行一起给；问题会指到具体句子，不是「建议优化」这种废话。</p>
+      </div>
+      <div class="step">
+        <div class="no">3</div>
+        <h3>按岗位改，改完能导出</h3>
+        <p>粘 JD 或贴招聘链接，逐条勾选采纳；导出 Markdown 或 Word，原版永远留着。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="eyebrow">报告长什么样</div>
+    <h2 class="h2">先给判断，再给证据</h2>
+    <p class="lead">不写「整体不错，建议加强」。每一分都能追到量表里的哪一条，每一条问题都能指回你原文里的哪一句。</p>
+
+    <div class="preview" style="margin-top:22px">
+      <div class="card scorecard">
+        <div class="head">
+          <div class="num">62<small>/100</small></div>
+          <span class="badge warn">borderline</span>
+          <span style="flex:1"></span>
+          <span class="hint">AI 产品经理 · 208 字</span>
+        </div>
+        <div class="dims">
+          <div class="dim"><span>岗位匹配</span><span class="bar"><i style="width:60%"></i></span><span class="v">3.0</span></div>
+          <div class="dim"><span>成果影响</span><span class="bar"><i style="width:52%"></i></span><span class="v">2.6</span></div>
+          <div class="dim"><span>证据质量</span><span class="bar"><i style="width:44%"></i></span><span class="v">2.2</span></div>
+          <div class="dim"><span>结构表达</span><span class="bar"><i style="width:70%"></i></span><span class="v">3.5</span></div>
+          <div class="dim"><span>竞争强度</span><span class="bar"><i style="width:48%"></i></span><span class="v">2.4</span></div>
+        </div>
+        <div class="foot">权重 0.27 / 0.26 / 0.20 / 0.12 / 0.15 · 复算 62.4 → 62，与总分一致</div>
+      </div>
+
+      <div>
+        <div class="hint" style="margin-bottom:8px">挑出来的三条问题，工作台里可以逐条采纳</div>
+        <div class="issues">
+          <div class="issue">
+            <div class="tag">证据</div>
+            <div class="t">数字没有口径，看着像编的</div>
+            <div class="q">「把运营配置流程从 3 天缩到 4 小时。」→ 3 天是谁的 3 天？4 小时含不含审核？</div>
+            <div class="fix">补一句口径就能救：「含审核，按 12 个活动平均」。补不了就写「约」。</div>
+          </div>
+          <div class="issue">
+            <div class="tag">职责升级</div>
+            <div class="t">「参与」被改成了「主导」，这会被追问</div>
+            <div class="q">原文：参与订单履约重构项目。</div>
+            <div class="fix">要么保留「参与」，要么写清你主导的是哪一块（接口梳理 / 联调）。</div>
+          </div>
+          <div class="issue">
+            <div class="tag">关键词</div>
+            <div class="t">JD 里的词一个都没出现，筛简历的机器看不到你</div>
+            <div class="q">缺：大模型、评测集、Prompt、跨部门</div>
+            <div class="fix">只在真做过的地方补词，不硬塞——硬塞会被面试问穿。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap strip">
+    <div class="cell">
+      <h4>不留简历正文</h4>
+      <p>评审结束 12 小时清会话；日志只记长度和哈希，不记内容。</p>
+    </div>
+    <div class="cell">
+      <h4>不用注册、不用 Key</h4>
+      <p>规则引擎本地算分；要用模型精修，Key 只存在你的浏览器里。</p>
+    </div>
+    <div class="cell">
+      <h4>口径全部公开</h4>
+      <p>五维定义、权重、通过线、正文上限，都写在评分规则里，可以自己复算。</p>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>简历评审助手 · 应用 v2.9.0 · 量表 v1.8</span>
+    <a href="rules.html">评分规则</a>
+    <a href="rules.html#privacy">隐私</a>
+    <a href="rules.html#changelog">更新日志</a>
+    <span class="spacer" style="flex:1"></span>
+    <span>反馈：GitHub Issues</span>
+  </div>
+</footer>
+
+</body>
+</html>
