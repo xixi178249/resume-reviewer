@@ -534,7 +534,127 @@
     .drop-ico{width:38px;height:38px;margin-bottom:7px}
     .drop .fmt{font-size:11px;margin-top:6px}
   }
+
+  /* ---------- 首页落地页（v2.11）---------- */
+  #home{background:#f7f8fa;color:var(--ink);font-size:15px;line-height:1.65;min-height:100vh;display:flex;flex-direction:column}
+  .work-boot #home{display:none}
+  #home .lp-wrap{width:100%;max-width:1080px;margin:0 auto;padding:0 20px;box-sizing:border-box}
+  #home a{color:var(--accent);text-decoration:none}
+  #home a:hover{text-decoration:underline}
+  #home h1,#home h2,#home h3,#home h4{margin:0;letter-spacing:-.01em}
+  #home p{margin:0}
+  #home .lp-head{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.9);backdrop-filter:saturate(180%) blur(10px);border-bottom:1px solid #e6e8ee}
+  #home .lp-head .lp-wrap{display:flex;align-items:center;gap:18px;height:58px}
+  #home .lp-brand{display:inline-flex;align-items:center;gap:9px;font-size:15px;font-weight:700;color:var(--ink);white-space:nowrap}
+  #home .lp-brand:hover{text-decoration:none}
+  #home .lp-dot{width:23px;height:23px;border-radius:7px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:12px;line-height:1;font-weight:700}
+  #home .lp-nav{display:flex;gap:18px;margin-left:8px}
+  #home .lp-nav a{font-size:14px;color:#5b6472}
+  #home .lp-nav a:hover{color:var(--ink);text-decoration:none}
+  #home .lp-spacer{flex:1}
+  #home .lp-ver{font-size:12.5px;color:#8a94a6;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #home .lp-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 16px;border-radius:10px;border:1px solid #d5dae4;background:#fff;color:var(--ink);font:inherit;font-size:14px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;text-decoration:none}
+  #home .lp-btn:hover{border-color:var(--accent);color:#1d4ed8;text-decoration:none}
+  #home .lp-btn:focus-visible,#home .lp-go:focus-visible,#home .lp-drop:focus-visible,#home .lp-mode button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  #home .lp-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  #home .lp-btn.primary:hover{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+  #home .lp-btn.lg{height:44px;padding:0 20px;font-size:15px;border-radius:11px}
+  #home .lp-hero{padding:54px 0 42px;background:linear-gradient(180deg,#fff 0%,#f7f8fa 100%);border-bottom:1px solid #eef0f4}
+  #home .lp-hero .lp-grid{display:grid;grid-template-columns:1.02fr .98fr;gap:48px;align-items:start}
+  #home .lp-eyebrow{font-size:12.5px;font-weight:700;letter-spacing:.06em;color:var(--accent);margin-bottom:12px}
+  #home .lp-hero h1{font-size:40px;line-height:1.22;font-weight:700;letter-spacing:-.02em}
+  #home .lp-hero h1 em{font-style:normal;color:var(--accent)}
+  #home .lp-sub{margin-top:16px;font-size:16.5px;color:#5b6472;max-width:48ch}
+  #home .lp-points{margin:22px 0 0;padding:0;list-style:none;display:grid;gap:9px}
+  #home .lp-points li{display:flex;gap:9px;font-size:14px;color:#334155}
+  #home .lp-points svg{flex:none;margin-top:4px}
+  #home .lp-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+  #home .lp-card{background:#fff;border:1px solid #e6e8ee;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 10px 28px -20px rgba(15,23,42,.25)}
+  #home .lp-upload{padding:20px}
+  #home .lp-drop{display:block;width:100%;border:1.5px dashed #d5dae4;border-radius:12px;background:#fbfbfd;padding:26px 18px;text-align:center;cursor:pointer;font:inherit;color:inherit}
+  #home .lp-drop:hover,#home .lp-drop:focus-visible{border-color:var(--accent);background:#f5f9ff}
+  #home .lp-drop .ico{width:42px;height:42px;border-radius:12px;background:var(--accent-weak);color:var(--accent);display:grid;place-items:center;margin:0 auto 10px}
+  #home .lp-drop .big{display:block;font-size:15.5px;font-weight:600}
+  #home .lp-drop .small{display:block;font-size:12.5px;color:#5b6472;margin-top:3px}
+  #home .lp-drop .fmt{display:block;font-size:11.5px;color:#8a94a6;margin-top:9px}
+  #home .lp-or{display:flex;align-items:center;gap:10px;margin:14px 0 12px;color:#8a94a6;font-size:12px}
+  #home .lp-or::before,#home .lp-or::after{content:"";flex:1;height:1px;background:#e6e8ee}
+  #home .lp-upload textarea{display:block;width:100%;min-height:86px;resize:vertical;border:1px solid #dfe3ea;border-radius:10px;padding:10px 12px;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:#fff;box-sizing:border-box}
+  #home .lp-upload textarea::placeholder{color:#9aa3b2}
+  #home .lp-upload textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+  #home .lp-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+  #home .lp-mode{display:inline-flex;border:1px solid #e6e8ee;border-radius:9px;padding:3px;background:#fbfbfd;gap:2px}
+  #home .lp-mode button{border:0;background:transparent;padding:0 11px;height:34px;border-radius:7px;font:inherit;font-size:13px;color:#5b6472;cursor:pointer;white-space:nowrap}
+  #home .lp-mode button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.1),0 0 0 1px #e6e8ee}
+  #home .lp-go{height:38px;padding:0 18px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+  #home .lp-go:hover{background:#1d4ed8}
+  #home .lp-err{margin-top:10px;font-size:12.5px;color:#b42318}
+  #home .lp-err:empty{display:none}
+  #home .lp-sec{padding:60px 0}
+  #home .lp-sec.tight{padding:44px 0 10px}
+  #home .lp-h2{font-size:26px;line-height:1.3;font-weight:700}
+  #home .lp-lead{margin-top:10px;font-size:15px;color:#5b6472;max-width:64ch}
+  #home .lp-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  #home .lp-step{background:#fff;border:1px solid #e6e8ee;border-radius:14px;padding:18px 18px 16px}
+  #home .lp-step .no{width:26px;height:26px;border-radius:8px;background:var(--accent-weak);color:var(--accent);display:grid;place-items:center;font-size:13px;font-weight:700;margin-bottom:10px}
+  #home .lp-step h3{font-size:15.5px}
+  #home .lp-step p{margin-top:6px;font-size:13.5px;color:#5b6472}
+  #home .lp-preview{display:grid;grid-template-columns:1.12fr .88fr;gap:36px;align-items:start;margin-top:22px}
+  #home .lp-score{padding:20px}
+  #home .lp-shead{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+  #home .lp-snum{font-size:46px;line-height:.95;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  #home .lp-snum small{font-size:14px;font-weight:400;letter-spacing:0;color:#8a94a6;margin-left:3px}
+  #home .lp-sbadge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#fff8ec;color:#b45309;white-space:nowrap}
+  #home .lp-shint{margin-left:auto;font-size:12.5px;color:#8a94a6;white-space:nowrap}
+  #home .lp-sdims{margin-top:16px;display:grid;gap:9px}
+  #home .lp-sdim{display:grid;grid-template-columns:104px 1fr 30px;gap:10px;align-items:center;font-size:13px;color:#334155}
+  #home .lp-sbar{height:6px;border-radius:999px;background:#eef0f4;overflow:hidden}
+  #home .lp-sbar i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+  #home .lp-sv{text-align:right;color:#5b6472;font-variant-numeric:tabular-nums}
+  #home .lp-sfoot{margin-top:15px;padding-top:12px;border-top:1px dashed #e6e8ee;font-size:12.5px;color:#5b6472}
+  #home .lp-issues{display:grid;gap:10px}
+  #home .lp-issue{background:#fff;border:1px solid #e6e8ee;border-radius:10px;padding:12px 14px}
+  #home .lp-issue .tag{font-size:11.5px;font-weight:700;color:#b42318}
+  #home .lp-issue .t{margin-top:2px;font-size:14px;font-weight:600}
+  #home .lp-issue .q{margin-top:7px;font-size:12.5px;color:#334155;border-left:2px solid #e6e8ee;padding-left:9px}
+  #home .lp-issue .fix{margin-top:6px;font-size:12.5px;color:#0f766e}
+  #home .lp-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  #home .lp-strip .cell{background:#fff;border:1px solid #e6e8ee;border-radius:12px;padding:15px 16px}
+  #home .lp-strip h4{font-size:14px}
+  #home .lp-strip p{margin-top:4px;font-size:12.5px;color:#5b6472}
+  #home .lp-footsite{margin-top:auto;border-top:1px solid #e6e8ee;background:#fff}
+  #home .lp-footsite .lp-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;padding:18px 20px;font-size:12.5px;color:#8a94a6}
+  #home .lp-footsite a{color:#5b6472}
+  @media (max-width:980px){
+    #home .lp-hero{padding:34px 0 30px}
+    #home .lp-hero .lp-grid{grid-template-columns:1fr;gap:26px}
+    #home .lp-hero h1{font-size:31px}
+    #home .lp-sec{padding:42px 0}
+    #home .lp-steps,#home .lp-strip{grid-template-columns:1fr}
+    #home .lp-preview{grid-template-columns:1fr;gap:22px}
+    #home .lp-footsite .lp-wrap{padding:16px 20px}
+  }
+  @media (max-width:600px){
+    #home .lp-nav{display:none}
+    #home .lp-ver{display:none}
+    #home .lp-head .lp-wrap{height:52px;gap:10px;padding:0 14px}
+    #home .lp-hero{padding:26px 0 24px}
+    #home .lp-hero h1{font-size:27px}
+    #home .lp-sub{font-size:15px}
+    #home .lp-hero .lp-grid{gap:20px}
+    #home .lp-wrap{padding:0 14px}
+    #home .lp-upload{padding:14px}
+    #home .lp-drop{padding:20px 12px}
+    #home .lp-sdim{grid-template-columns:92px 1fr 28px}
+    #home .lp-h2{font-size:22px}
+    #home .lp-sec{padding:34px 0}
+    #home .lp-mode button{padding:0 9px;font-size:12.5px}
+    #home .lp-btn.lg{height:42px;padding:0 16px;font-size:14px}
+  }
 </style>
+<script>/* 从聊天页「回评审页」/上传入口进来时直接开工作台，不闪首页 */
+(function(){ if (location.hash === '#work' || /[?&]work=1(&|$)/.test(location.search)) document.documentElement.classList.add('work-boot'); })();
+</script>
 </head>
 <body>
 
@@ -542,7 +662,163 @@
   <i></i><span id="wakeText">正在连接服务…</span>
 </div>
 
-<div class="app">
+<!-- 首页：先讲清能干什么，再进评审工作台（v2.11） -->
+<div id="home">
+  <header class="lp-head">
+    <div class="lp-wrap">
+      <a class="lp-brand" href="#home"><span class="lp-dot">简</span>简历评审助手</a>
+      <nav class="lp-nav" aria-label="站点">
+        <a href="/rules">评分规则</a>
+        <a href="/privacy">隐私</a>
+        <a href="/changelog">更新日志</a>
+      </nav>
+      <span class="lp-spacer"></span>
+      <span class="lp-ver" id="homeTopVer">__VERSION_LABEL__</span>
+      <button type="button" class="lp-btn" id="lpOpen">打开工作台</button>
+    </div>
+  </header>
+
+  <section class="lp-hero">
+    <div class="lp-wrap lp-grid">
+      <div>
+        <div class="lp-eyebrow">免费 · 不用注册</div>
+        <h1>简历评完，<br><em>顺手改成能投的版本</em></h1>
+        <p class="lp-sub">先看它在这个岗位上卡在哪——分怎么算的、缺哪些词、哪句话该重写，一条条列出来；改的时候只动措辞和顺序，不替你编数字。</p>
+        <ul class="lp-points">
+          <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 6.2 12 13 4.5" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>五维分 + 复算行：报告里的分和 JSON 一定对得上</li>
+          <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 6.2 12 13 4.5" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>没有 API Key 也能用：基础评测当场出结果，1~5 秒</li>
+          <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 6.2 12 13 4.5" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>贴 JD 或招聘链接，逐句给改写；没 Key 时只出缺口清单，不硬改</li>
+          <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 6.2 12 13 4.5" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>每次改动都留一版，改坏了点一下回退</li>
+        </ul>
+        <div class="lp-cta">
+          <button type="button" class="lp-btn primary lg" id="lpPick">上传简历，先看一眼</button>
+          <a class="lp-btn lg" href="/rules">评分规则是怎样的</a>
+        </div>
+      </div>
+
+      <div class="lp-card lp-upload" id="homeUpload">
+        <button type="button" class="lp-drop" id="lpDrop">
+          <span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+          <span class="big">把简历拖进来，或点这里选</span>
+          <span class="small">PDF、Word、图片、txt 都行 · 超过 5 页会被拦住</span>
+          <span class="fmt">正文先脱敏成文字再送去算分；文件本身不上传</span>
+        </button>
+        <div class="lp-or">或者直接粘正文</div>
+        <textarea id="lpPaste" rows="4" aria-label="简历正文" placeholder="把简历正文粘在这里。学校、经历、技能，有任意两块就能评。"></textarea>
+        <div class="lp-foot">
+          <div class="lp-mode" id="lpMode" role="radiogroup" aria-label="评测方式">
+            <button type="button" class="on" data-pick="local" role="radio" aria-checked="true">基础评测 · 免费</button>
+            <button type="button" data-pick="llm" role="radio" aria-checked="false">AI 深度评审 · 需 Key</button>
+          </div>
+          <button type="button" class="lp-go" id="lpGo">下一步</button>
+        </div>
+        <div class="lp-err" id="lpErr" role="alert"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-sec tight">
+    <div class="lp-wrap">
+      <div class="lp-steps">
+        <div class="lp-step">
+          <div class="no">1</div>
+          <h3>上传或粘一段正文</h3>
+          <p>PDF、Word、图片、txt 都能读；手机号、邮箱、身份证先打码，再送去算分或发模型。</p>
+        </div>
+        <div class="lp-step">
+          <div class="no">2</div>
+          <h3>看清到底卡在哪</h3>
+          <p>五维分、权重、复算行一起给；问题会指到具体句子，不是「建议优化」这种废话。</p>
+        </div>
+        <div class="lp-step">
+          <div class="no">3</div>
+          <h3>按岗位改，改完能导出</h3>
+          <p>粘 JD 或招聘链接，逐条勾选采纳；导出 Markdown 或 Word，原版留着一版可回退。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-sec">
+    <div class="lp-wrap">
+      <div class="lp-eyebrow">报告长什么样</div>
+      <h2 class="lp-h2">先给判断，再给证据</h2>
+      <p class="lp-lead">不写「整体不错，建议加强」。每一分都能追到量表里的哪一条，每一条问题都能指回你原文里的哪一句。</p>
+
+      <div class="lp-preview">
+        <div class="lp-card lp-score">
+          <div class="lp-shead">
+            <div class="lp-snum">62<small>/100</small></div>
+            <span class="lp-sbadge">勉强 borderline</span>
+            <span class="lp-shint">AI 产品经理 · 208 字</span>
+          </div>
+          <div class="lp-sdims">
+            <div class="lp-sdim"><span>岗位匹配度</span><span class="lp-sbar"><i style="width:60%"></i></span><span class="lp-sv">3.0</span></div>
+            <div class="lp-sdim"><span>结果与量化</span><span class="lp-sbar"><i style="width:60%"></i></span><span class="lp-sv">3.0</span></div>
+            <div class="lp-sdim"><span>证据质量</span><span class="lp-sbar"><i style="width:52%"></i></span><span class="lp-sv">2.6</span></div>
+            <div class="lp-sdim"><span>结构与排版</span><span class="lp-sbar"><i style="width:76%"></i></span><span class="lp-sv">3.8</span></div>
+            <div class="lp-sdim"><span>差异化竞争力</span><span class="lp-sbar"><i style="width:68%"></i></span><span class="lp-sv">3.4</span></div>
+          </div>
+          <div class="lp-sfoot">权重 25 / 25 / 20 / 15 / 15 · 复算 15 + 15 + 10.4 + 11.4 + 10.2 = 62.0 → 62，与总分一致</div>
+        </div>
+
+        <div>
+          <div class="lp-lead" style="margin:0 0 10px;font-size:13px">挑出来的三条问题，工作台里可以逐条采纳</div>
+          <div class="lp-issues">
+            <div class="lp-issue">
+              <div class="tag">证据</div>
+              <div class="t">数字没有口径，看着像编的</div>
+              <div class="q">「把运营配置流程从 3 天缩到 4 小时。」→ 3 天是谁的 3 天？4 小时含不含审核？</div>
+              <div class="fix">补一句口径就能救：「含审核，按 12 个活动平均」。补不了就写「约」。</div>
+            </div>
+            <div class="lp-issue">
+              <div class="tag">职责升级</div>
+              <div class="t">「参与」被改成了「主导」，这会被追问</div>
+              <div class="q">原文：参与订单履约重构项目。</div>
+              <div class="fix">要么保留「参与」，要么写清你主导的是哪一块（接口梳理 / 联调）。</div>
+            </div>
+            <div class="lp-issue">
+              <div class="tag">关键词</div>
+              <div class="t">JD 里的词一个都没出现，筛简历的机器看不到你</div>
+              <div class="q">缺：大模型、评测集、Prompt、跨部门</div>
+              <div class="fix">只在真做过的地方补词，不硬塞——硬塞会被面试问穿。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-sec tight">
+    <div class="lp-wrap lp-strip">
+      <div class="cell">
+        <h4>不留简历正文</h4>
+        <p>电话、邮箱、身份证先打码；公网演示版是临时实例，重启即清空，要留档当场下载。</p>
+      </div>
+      <div class="cell">
+        <h4>不用注册、不用 Key</h4>
+        <p>基础评测不调模型、当场出分；要用 AI 深度评审，Key 只存在你的浏览器里。</p>
+      </div>
+      <div class="cell">
+        <h4>口径全部公开</h4>
+        <p>五维定义、权重、通过线、正文上限，都写在评分规则里，可以自己复算。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="lp-footsite">
+    <div class="lp-wrap">
+      <span id="homeVer">__VERSION_LABEL__</span>
+      <a href="/rules">评分规则</a>
+      <a href="/privacy">隐私</a>
+      <a href="/changelog">更新日志</a>
+      <span class="lp-spacer"></span>
+      <a href="https://github.com/xixi178249/resume-reviewer/issues" target="_blank" rel="noopener">反馈：GitHub Issues</a>
+    </div>
+  </footer>
+</div>
+
+<div class="app hide" id="workApp">
   <!-- 页面最上方通栏：评测方式 + API Key。放最上面，打开页面第一眼就看得到 -->
   <div class="topbar" id="topbar">
     <div class="tb-modes" id="modeField">
@@ -646,6 +922,10 @@
     </div>
 
     <nav class="side-nav">
+      <button class="nav" id="navHome">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 11.5 12 5l8 6.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 10.5V19h11v-8.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>首页</span>
+      </button>
       <button class="nav on" id="navNew">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <span>新建评审</span>
@@ -941,6 +1221,8 @@ function applyDeployment(meta){
   }
   const foot = $('#footVer');
   if (foot && label) foot.textContent = label;
+  const topVer = $('#homeTopVer');
+  if (topVer && meta.version) topVer.textContent = 'v' + meta.version;
   // 冷启动说明只对公网版成立，本机跑的时候提它只会让人以为启动慢
   const cold = $('#coldNote');
   if (cold) cold.classList.toggle('hide', local);
@@ -2133,6 +2415,75 @@ async function post(url, body, signal){
   if (!txt.trim()) throw new Error(`服务没有返回内容（HTTP ${r.status}）`);
   try { return JSON.parse(txt); } catch(e){ throw new Error(`服务端返回异常（HTTP ${r.status}）`); }
 }
+
+// ---------- 首页 ↔ 评审工作台（v2.11）----------
+// 落地页和原评审工作台在同一个 index.html 里：默认看首页，点「打开工作台」/「上传」/「下一步」
+// 才切到工作台。用 hash（#work）记状态，聊天页的「回评审页」用 /?work=1 直接进来。
+function isWorkUrl(){
+  return location.hash === '#work' || /[?&]work=1(&|$)/.test(location.search);
+}
+function syncLpMode(){
+  document.querySelectorAll('#lpMode button').forEach(b => {
+    const on = b.dataset.pick === REVIEW_MODE;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+}
+function setView(work, opts){
+  const home = $('#home'), app = $('#workApp');
+  if (!home || !app) return;
+  home.hidden = !!work;
+  app.classList.toggle('hide', !work);
+  document.documentElement.classList.remove('work-boot');
+  window.scrollTo(0, 0);
+  if (work && opts && opts.focusKey){
+    setTimeout(() => { const k = $('#apiKey'); if (k) k.focus(); }, 40);
+  }
+  if (!work) syncLpMode();
+}
+function showWork(opts){
+  if (!isWorkUrl()) history.pushState({view:'work'}, '', location.pathname + location.search + '#work');
+  setView(true, opts);
+}
+function showHome(){
+  if (isWorkUrl()) history.pushState({view:'home'}, '', location.pathname);
+  setView(false);
+}
+$('#lpOpen').onclick = () => showWork();
+$('#lpPick').onclick = () => {
+  showWork();
+  const segFile = document.querySelector('.seg button[data-mode="file"]');
+  if (segFile) segFile.click();
+  $('#file').click();
+};
+$('#lpDrop').onclick = $('#lpPick').onclick;
+$('#lpPaste').addEventListener('input', () => { $('#paste').value = $('#lpPaste').value; });
+document.querySelectorAll('#lpMode button').forEach(b => {
+  b.onclick = () => { setMode(b.dataset.pick); syncLpMode(); };
+});
+$('#lpGo').onclick = () => {
+  const err = $('#lpErr');
+  const t = $('#lpPaste').value.trim();
+  err.textContent = '';
+  if (!t){
+    err.textContent = '先贴一段简历正文，或者点上面的框上传文件。';
+    $('#lpPaste').focus();
+    return;
+  }
+  if (t.length < THIN.min_chars){
+    err.textContent = '文本太短：至少 ' + THIN.min_chars + ' 个字才能往下评（' + THIN.min_chars + '~' + THIN.advisory_max + ' 字只给「先补哪些信息」的建议，不打分）。';
+    $('#lpPaste').focus();
+    return;
+  }
+  $('#paste').value = t;
+  const segText = document.querySelector('.seg button[data-mode="text"]');
+  if (segText) segText.click();
+  showWork();
+  $('#extractBtn').click();
+};
+$('#navHome').onclick = showHome;
+window.addEventListener('popstate', () => { setView(isWorkUrl()); });
+setView(isWorkUrl());
 </script>
 </body>
 </html>

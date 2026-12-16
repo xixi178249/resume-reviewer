@@ -753,5 +753,73 @@ class JdTailorCopyTest(unittest.TestCase):
         self.assertIn("el.disabled = !!on", s)
 
 
+class IndexLandingTest(unittest.TestCase):
+    """首页第一屏是落地页（v2.11）：先讲清能干什么，再进评审工作台。
+    落地页里的数字和承诺都要能在代码里找到依据，不能为了好看编。"""
+
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def index(self) -> str:
+        return (self.ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+    def chat(self) -> str:
+        return (self.ROOT / "web" / "chat.html").read_text(encoding="utf-8")
+
+    def test_home_shell_exists_with_entry_points(self):
+        s = self.index()
+        for mark in ('id="home"', 'id="lpOpen"', 'id="lpPick"', 'id="lpDrop"',
+                     'id="lpPaste"', 'id="lpGo"', 'id="lpMode"', 'id="lpErr"',
+                     'id="navHome"', 'id="workApp"', 'id="homeTopVer"', 'id="homeVer"'):
+            self.assertIn(mark, s, f"落地页缺少 {mark}")
+        self.assertIn("顺手改成能投的版本", s, "首屏主张要保留")
+        # 落地页的站点链接要指向真实存在的三条信息页路由
+        for href in ('href="/rules"', 'href="/privacy"', 'href="/changelog"'):
+            self.assertIn(href, s, f"落地页缺少 {href}")
+
+    def test_workbench_starts_hidden_and_is_switchable(self):
+        s = self.index()
+        self.assertIn('class="app hide" id="workApp"', s,
+                      "默认必须先看落地页，工作台不能一上来就占屏")
+        for fn in ("function isWorkUrl()", "function setView(work, opts)",
+                   "function showWork(opts)", "function showHome()",
+                   "setView(isWorkUrl());"):
+            self.assertIn(fn, s, f"缺视图切换逻辑 {fn}")
+
+    def test_chat_back_links_open_workbench_not_home(self):
+        s = self.chat()
+        self.assertNotIn('href="/"', s,
+                         "回评审页/去上传简历要带 ?work=1，否则会落到首页而不是工作台")
+        self.assertGreaterEqual(s.count('href="/?work=1"'), 3)
+
+    def test_landing_boot_avoids_flashing_the_home_page(self):
+        s = self.index()
+        self.assertIn("work-boot", s, "带 ?work=1 / #work 进来时要先藏首页，避免闪一下落地页")
+        self.assertIn(".work-boot #home{display:none}", s)
+
+    def test_sample_score_uses_the_real_rubric(self):
+        # 样例报告是宣传材料，但数字不能瞎写：权重和总分必须和 rubric 一致，
+        # 否则用户拿规则页一算就对不上，「可复算」的卖点当场塌掉。
+        s = self.index()
+        self.assertIn("权重 25 / 25 / 20 / 15 / 15", s)
+        self.assertIn("复算 15 + 15 + 10.4 + 11.4 + 10.2 = 62.0 → 62，与总分一致", s)
+        self.assertNotIn("0.27 / 0.26 / 0.20 / 0.12 / 0.15", s, "demo 里的旧权重是编的，不能上线")
+        self.assertIn("勉强 borderline", s, "62 分对应 borderline，徽章要和 VERDICT 一致")
+        self.assertIn("AI 产品经理 · 208 字", s)
+
+    def test_home_does_not_promise_what_the_app_does_not_do(self):
+        s = self.index()
+        self.assertNotIn("12 小时", s, "公网版重启即清空，没有 12 小时这回事")
+        self.assertNotIn("文件不出你的浏览器", s, "文件会被读来提取正文，不能这么写")
+        self.assertIn("公网演示版是临时实例", s)
+
+    def test_short_paste_is_stopped_on_the_home_page(self):
+        # 落地页粘的正文短于 THIN.min_chars 时，要在首页就地拦下并说明，
+        # 不能切到工作台后才报错（人已经换屏了，会以为按钮坏了）。
+        s = self.index()
+        self.assertIn("if (t.length < THIN.min_chars)", s)
+        self.assertIn("文本太短：至少", s)
+        self.assertIn("THIN.advisory_max", s)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

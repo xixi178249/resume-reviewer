@@ -1,6 +1,7 @@
 # 页面重设计 demo（v1）
 
-> **状态：已落地到 v2.10.0。** 真页面（`web/index.html`、`web/chat.html`、
+> **状态：已全部落地。** 三页结构已按本目录落到 v2.10.0，首页落地页结构于 v2.11.0 补上
+> （`web/index.html` 新增 `#home` 落地页，工作台默认收起，`/?work=1` 直达）。真页面（`web/index.html`、`web/chat.html`、
 > `web/rules_page.py`、`web/info_pages.py`）已按这套口径改完，本目录保留设计稿与
 > 实测截图，作为「为什么这么排」的记录，不再单独维护。
 

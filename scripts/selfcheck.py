@@ -538,10 +538,34 @@ def probe_errors(card: Card, base: str, ctx: dict) -> None:
              f"{code} ok={d3.get('ok')}")
 
 
+def probe_home(card: Card, base: str, ctx: dict) -> None:
+    # v2.11：首页第一屏是落地页（#home），评审工作台（#workApp）默认 hide，
+    # 靠按钮 / 下一步 / ?work=1 才显示。这条钉住「打开首页看到的是落地页」。
+    _code, raw, _d = get(base, "/")
+    html = raw.decode("utf-8", "replace") if isinstance(raw, (bytes, bytearray)) else str(raw or "")
+    need = ['id="home"', 'id="lpOpen"', 'id="lpDrop"', 'id="lpPaste"', 'id="lpGo"',
+            'class="app hide" id="workApp"', 'id="navHome"', 'function setView(work, opts)']
+    missing = [m for m in need if m not in html]
+    card.add("F17.1", "首页落地页", "首屏是落地页（#home），工作台（#workApp）默认收起",
+             "PASS" if not missing else "FAIL",
+             f"缺 {missing}" if missing else f"{len(html)}B 页面含落地页骨架与入口")
+    injected = "__VERSION_LABEL__" not in html and "量表 v" in html
+    card.add("F17.2", "首页落地页", "版本占位符由服务端换成实际版本（不是 __VERSION_LABEL__）",
+             "PASS" if injected else "FAIL",
+             "仍有余留占位符" if not injected else "已注入 应用/量表 版本")
+    _code, raw2, _d = get(base, "/chat")
+    chat_html = raw2.decode("utf-8", "replace") if isinstance(raw2, (bytes, bytearray)) else str(raw2 or "")
+    back = chat_html.count('href="/?work=1"')
+    card.add("F17.3", "首页落地页", "聊天页三处回链带 ?work=1 直达工作台，不落回首页",
+             "PASS" if back >= 3 and 'href="/"' not in chat_html else "FAIL",
+             f"{back} 处带 ?work=1，裸 href=\"/\" {'仍存在' if 'href=\"/\"' in chat_html else '已无'}")
+
+
 PROBES = [
     probe_health, probe_main_chain, probe_bands, probe_industry, probe_followup,
     probe_thin, probe_ats, probe_rules, probe_trust, probe_privacy,
     probe_versions, probe_patch_guard, probe_chat, probe_tailor, probe_entry, probe_errors,
+    probe_home,
 ]
 
 
