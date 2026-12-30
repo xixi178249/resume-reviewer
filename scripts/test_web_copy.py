@@ -623,8 +623,14 @@ class KeepaliveCopyTest(unittest.TestCase):
         wf = self.ROOT / ".github" / "workflows" / "keepalive.yml"
         self.assertTrue(wf.exists(), "页脚说配了保活，但 .github/workflows/keepalive.yml 不存在")
         text = wf.read_text(encoding="utf-8")
-        self.assertIn("*/10 * * * *", text, "保活间隔必须是 10 分钟（Render 休眠门槛 15 分钟）")
-        self.assertIn("/api/health", text, "保活要打 /api/health")
+        self.assertIn("/api/health", text, "手动排查入口要打 /api/health")
+        # 2026-12-30：定时保活迁到 Cloudflare Workers Cron（GitHub schedule 实测会被推迟数小时）
+        worker_cfg = self.ROOT / "workers" / "keepalive" / "wrangler.jsonc"
+        self.assertTrue(worker_cfg.exists(), "定时保活应在 workers/keepalive/wrangler.jsonc")
+        self.assertIn("*/10 * * * *", worker_cfg.read_text(encoding="utf-8"),
+                      "保活间隔必须是 10 分钟（Render 休眠门槛 15 分钟）")
+        worker = self.ROOT / "workers" / "keepalive" / "src" / "index.js"
+        self.assertIn("/api/health", worker.read_text(encoding="utf-8"), "保活要打 /api/health")
         # 保活会跑，但平台会推迟（实测两次间隔超过 20 分钟），文案不能写成「热的」
         self.assertNotIn("多数时候是热的", page, "保活会被平台推迟，别承诺「多数时候是热的」")
         self.assertIn("本机跑没有这一步", page, "页脚要给出「本机不受影响」的出路")
