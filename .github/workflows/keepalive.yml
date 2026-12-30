@@ -42,6 +42,7 @@ jobs:
           echo "GET $url"
           chrome="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
           dom="$RUNNER_TEMP/health.html"
+          saw_challenge=0
 
           # 最多试 3 次：免费实例刚从休眠里起来时，第一个请求会一直挂着直到冷启动完成。
           for attempt in 1 2 3; do
@@ -50,6 +51,9 @@ jobs:
             code="$(printf '%s' "$resp" | tail -n1)"
             body="$(printf '%s' "$resp" | sed '$d')"
             echo "第 $attempt 次 curl：HTTP $code"
+            if [ "$code" = "429" ] || printf '%s' "$body" | grep -Eq 'Just a moment|cf_chl_opt|challenge-error-text'; then
+              saw_challenge=1
+            fi
             if printf '%s' "$body" | grep -Eq '"ok"[[:space:]]*:[[:space:]]*true'; then
               printf '%s' "$body" | head -c 400
               echo
@@ -72,6 +76,9 @@ jobs:
                 echo "OK：实例是醒着的（无头 Chrome 过了人机校验）"
                 exit 0
               fi
+              if grep -Eq 'Just a moment|cf_chl_opt|challenge-error-text' "$dom" 2>/dev/null; then
+                saw_challenge=1
+              fi
               echo "第 $attempt 次 Chrome 也没拿到 ok=true"
             else
               echo "runner 上没有 Chrome，跳过这一次"
@@ -79,5 +86,9 @@ jobs:
 
             sleep 20
           done
+          if [ "$saw_challenge" = "1" ]; then
+            echo "::warning::连续 3 次被 Cloudflare 人机校验挡住，本次无法判定实例状态；不当作服务故障，不报红。"
+            exit 0
+          fi
           echo "::error::连续 3 次没拿到 /api/health 的 ok=true，实例可能休眠失败或服务挂了；去 Render 控制台看一眼。"
           exit 1
