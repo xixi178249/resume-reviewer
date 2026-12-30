@@ -209,7 +209,7 @@ def plan(entries: list[Entry], dataset: dict, annotated: set[str],
             "provenance": entry.provenance,
             "data_sensitivity": ("synthetic_fixture" if entry.provenance == "synthetic"
                                  else "real_resume_text"),
-            "text_file": str(entry.path.relative_to(ROOT)) if entry.path.is_relative_to(ROOT)
+            "text_file": entry.path.relative_to(ROOT).as_posix() if entry.path.is_relative_to(ROOT)
             else str(entry.path),
         })
 
@@ -369,7 +369,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _rel(path: Path) -> str:
     try:
-        return str(path.relative_to(ROOT))
+        return path.relative_to(ROOT).as_posix()
     except ValueError:
         return str(path)
 

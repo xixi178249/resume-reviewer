@@ -166,7 +166,7 @@
       "source_group": "100-前端开发-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\100-前端开发-合成-中.txt"
+      "text_file": "samples/synthetic/100-前端开发-合成-中.txt"
     },
     {
       "sample_id": "S002",
@@ -176,7 +176,7 @@
       "source_group": "101-算法工程-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\101-算法工程-合成-弱.txt"
+      "text_file": "samples/synthetic/101-算法工程-合成-弱.txt"
     },
     {
       "sample_id": "S003",
@@ -186,7 +186,7 @@
       "source_group": "102-产品经理-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\102-产品经理-合成-强.txt"
+      "text_file": "samples/synthetic/102-产品经理-合成-强.txt"
     },
     {
       "sample_id": "S004",
@@ -196,7 +196,7 @@
       "source_group": "103-运营-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\103-运营-合成-中.txt"
+      "text_file": "samples/synthetic/103-运营-合成-中.txt"
     },
     {
       "sample_id": "S005",
@@ -206,7 +206,7 @@
       "source_group": "104-数据分析-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\104-数据分析-合成-弱.txt"
+      "text_file": "samples/synthetic/104-数据分析-合成-弱.txt"
     },
     {
       "sample_id": "S006",
@@ -216,7 +216,7 @@
       "source_group": "51-后端开发-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\51-后端开发-合成-强.txt"
+      "text_file": "samples/synthetic/51-后端开发-合成-强.txt"
     },
     {
       "sample_id": "S007",
@@ -226,7 +226,7 @@
       "source_group": "52-前端开发-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\52-前端开发-合成-中.txt"
+      "text_file": "samples/synthetic/52-前端开发-合成-中.txt"
     },
     {
       "sample_id": "S008",
@@ -236,7 +236,7 @@
       "source_group": "53-算法工程-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\53-算法工程-合成-弱.txt"
+      "text_file": "samples/synthetic/53-算法工程-合成-弱.txt"
     },
     {
       "sample_id": "S009",
@@ -246,7 +246,7 @@
       "source_group": "54-产品经理-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\54-产品经理-合成-强.txt"
+      "text_file": "samples/synthetic/54-产品经理-合成-强.txt"
     },
     {
       "sample_id": "S010",
@@ -256,7 +256,7 @@
       "source_group": "55-运营-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\55-运营-合成-中.txt"
+      "text_file": "samples/synthetic/55-运营-合成-中.txt"
     },
     {
       "sample_id": "S011",
@@ -266,7 +266,7 @@
       "source_group": "56-数据分析-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\56-数据分析-合成-弱.txt"
+      "text_file": "samples/synthetic/56-数据分析-合成-弱.txt"
     },
     {
       "sample_id": "S012",
@@ -276,7 +276,7 @@
       "source_group": "57-设计-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\57-设计-合成-强.txt"
+      "text_file": "samples/synthetic/57-设计-合成-强.txt"
     },
     {
       "sample_id": "S013",
@@ -286,7 +286,7 @@
       "source_group": "58-财务-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\58-财务-合成-中.txt"
+      "text_file": "samples/synthetic/58-财务-合成-中.txt"
     },
     {
       "sample_id": "S014",
@@ -296,7 +296,7 @@
       "source_group": "59-后端开发-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\59-后端开发-合成-弱.txt"
+      "text_file": "samples/synthetic/59-后端开发-合成-弱.txt"
     },
     {
       "sample_id": "S015",
@@ -306,7 +306,7 @@
       "source_group": "60-前端开发-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\60-前端开发-合成-强.txt"
+      "text_file": "samples/synthetic/60-前端开发-合成-强.txt"
     },
     {
       "sample_id": "S016",
@@ -316,7 +316,7 @@
       "source_group": "61-算法工程-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\61-算法工程-合成-中.txt"
+      "text_file": "samples/synthetic/61-算法工程-合成-中.txt"
     },
     {
       "sample_id": "S017",
@@ -326,7 +326,7 @@
       "source_group": "62-产品经理-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\62-产品经理-合成-弱.txt"
+      "text_file": "samples/synthetic/62-产品经理-合成-弱.txt"
     },
     {
       "sample_id": "S018",
@@ -336,7 +336,7 @@
       "source_group": "63-运营-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\63-运营-合成-强.txt"
+      "text_file": "samples/synthetic/63-运营-合成-强.txt"
     },
     {
       "sample_id": "S019",
@@ -346,7 +346,7 @@
       "source_group": "64-数据分析-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\64-数据分析-合成-中.txt"
+      "text_file": "samples/synthetic/64-数据分析-合成-中.txt"
     },
     {
       "sample_id": "S020",
@@ -356,7 +356,7 @@
       "source_group": "65-设计-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\65-设计-合成-弱.txt"
+      "text_file": "samples/synthetic/65-设计-合成-弱.txt"
     },
     {
       "sample_id": "S021",
@@ -366,7 +366,7 @@
       "source_group": "66-财务-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\66-财务-合成-强.txt"
+      "text_file": "samples/synthetic/66-财务-合成-强.txt"
     },
     {
       "sample_id": "S022",
@@ -376,7 +376,7 @@
       "source_group": "67-后端开发-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\67-后端开发-合成-中.txt"
+      "text_file": "samples/synthetic/67-后端开发-合成-中.txt"
     },
     {
       "sample_id": "S023",
@@ -386,7 +386,7 @@
       "source_group": "68-前端开发-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\68-前端开发-合成-弱.txt"
+      "text_file": "samples/synthetic/68-前端开发-合成-弱.txt"
     },
     {
       "sample_id": "S024",
@@ -396,7 +396,7 @@
       "source_group": "69-算法工程-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\69-算法工程-合成-强.txt"
+      "text_file": "samples/synthetic/69-算法工程-合成-强.txt"
     },
     {
       "sample_id": "S025",
@@ -406,7 +406,7 @@
       "source_group": "70-产品经理-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\70-产品经理-合成-中.txt"
+      "text_file": "samples/synthetic/70-产品经理-合成-中.txt"
     },
     {
       "sample_id": "S026",
@@ -416,7 +416,7 @@
       "source_group": "71-运营-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\71-运营-合成-弱.txt"
+      "text_file": "samples/synthetic/71-运营-合成-弱.txt"
     },
     {
       "sample_id": "S027",
@@ -426,7 +426,7 @@
       "source_group": "72-数据分析-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\72-数据分析-合成-强.txt"
+      "text_file": "samples/synthetic/72-数据分析-合成-强.txt"
     },
     {
       "sample_id": "S028",
@@ -436,7 +436,7 @@
       "source_group": "73-设计-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\73-设计-合成-中.txt"
+      "text_file": "samples/synthetic/73-设计-合成-中.txt"
     },
     {
       "sample_id": "S029",
@@ -446,7 +446,7 @@
       "source_group": "74-财务-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\74-财务-合成-弱.txt"
+      "text_file": "samples/synthetic/74-财务-合成-弱.txt"
     },
     {
       "sample_id": "S030",
@@ -456,7 +456,7 @@
       "source_group": "75-后端开发-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\75-后端开发-合成-强.txt"
+      "text_file": "samples/synthetic/75-后端开发-合成-强.txt"
     },
     {
       "sample_id": "S031",
@@ -466,7 +466,7 @@
       "source_group": "76-前端开发-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\76-前端开发-合成-中.txt"
+      "text_file": "samples/synthetic/76-前端开发-合成-中.txt"
     },
     {
       "sample_id": "S032",
@@ -476,7 +476,7 @@
       "source_group": "77-算法工程-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\77-算法工程-合成-弱.txt"
+      "text_file": "samples/synthetic/77-算法工程-合成-弱.txt"
     },
     {
       "sample_id": "S033",
@@ -486,7 +486,7 @@
       "source_group": "78-产品经理-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\78-产品经理-合成-强.txt"
+      "text_file": "samples/synthetic/78-产品经理-合成-强.txt"
     },
     {
       "sample_id": "S034",
@@ -496,7 +496,7 @@
       "source_group": "79-运营-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\79-运营-合成-中.txt"
+      "text_file": "samples/synthetic/79-运营-合成-中.txt"
     },
     {
       "sample_id": "S035",
@@ -506,7 +506,7 @@
       "source_group": "80-数据分析-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\80-数据分析-合成-弱.txt"
+      "text_file": "samples/synthetic/80-数据分析-合成-弱.txt"
     },
     {
       "sample_id": "S036",
@@ -516,7 +516,7 @@
       "source_group": "81-设计-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\81-设计-合成-强.txt"
+      "text_file": "samples/synthetic/81-设计-合成-强.txt"
     },
     {
       "sample_id": "S037",
@@ -526,7 +526,7 @@
       "source_group": "82-财务-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\82-财务-合成-中.txt"
+      "text_file": "samples/synthetic/82-财务-合成-中.txt"
     },
     {
       "sample_id": "S038",
@@ -536,7 +536,7 @@
       "source_group": "83-后端开发-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\83-后端开发-合成-弱.txt"
+      "text_file": "samples/synthetic/83-后端开发-合成-弱.txt"
     },
     {
       "sample_id": "S039",
@@ -546,7 +546,7 @@
       "source_group": "84-前端开发-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\84-前端开发-合成-强.txt"
+      "text_file": "samples/synthetic/84-前端开发-合成-强.txt"
     },
     {
       "sample_id": "S040",
@@ -556,7 +556,7 @@
       "source_group": "85-算法工程-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\85-算法工程-合成-中.txt"
+      "text_file": "samples/synthetic/85-算法工程-合成-中.txt"
     },
     {
       "sample_id": "S041",
@@ -566,7 +566,7 @@
       "source_group": "86-产品经理-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\86-产品经理-合成-弱.txt"
+      "text_file": "samples/synthetic/86-产品经理-合成-弱.txt"
     },
     {
       "sample_id": "S042",
@@ -576,7 +576,7 @@
       "source_group": "87-运营-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\87-运营-合成-强.txt"
+      "text_file": "samples/synthetic/87-运营-合成-强.txt"
     },
     {
       "sample_id": "S043",
@@ -586,7 +586,7 @@
       "source_group": "88-数据分析-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\88-数据分析-合成-中.txt"
+      "text_file": "samples/synthetic/88-数据分析-合成-中.txt"
     },
     {
       "sample_id": "S044",
@@ -596,7 +596,7 @@
       "source_group": "89-设计-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\89-设计-合成-弱.txt"
+      "text_file": "samples/synthetic/89-设计-合成-弱.txt"
     },
     {
       "sample_id": "S045",
@@ -606,7 +606,7 @@
       "source_group": "90-财务-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\90-财务-合成-强.txt"
+      "text_file": "samples/synthetic/90-财务-合成-强.txt"
     },
     {
       "sample_id": "S046",
@@ -616,7 +616,7 @@
       "source_group": "91-后端开发-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\91-后端开发-合成-中.txt"
+      "text_file": "samples/synthetic/91-后端开发-合成-中.txt"
     },
     {
       "sample_id": "S047",
@@ -626,7 +626,7 @@
       "source_group": "92-前端开发-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\92-前端开发-合成-弱.txt"
+      "text_file": "samples/synthetic/92-前端开发-合成-弱.txt"
     },
     {
       "sample_id": "S048",
@@ -636,7 +636,7 @@
       "source_group": "93-算法工程-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\93-算法工程-合成-强.txt"
+      "text_file": "samples/synthetic/93-算法工程-合成-强.txt"
     },
     {
       "sample_id": "S049",
@@ -646,7 +646,7 @@
       "source_group": "94-产品经理-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\94-产品经理-合成-中.txt"
+      "text_file": "samples/synthetic/94-产品经理-合成-中.txt"
     },
     {
       "sample_id": "S050",
@@ -656,7 +656,7 @@
       "source_group": "95-运营-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\95-运营-合成-弱.txt"
+      "text_file": "samples/synthetic/95-运营-合成-弱.txt"
     },
     {
       "sample_id": "S051",
@@ -666,7 +666,7 @@
       "source_group": "96-数据分析-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\96-数据分析-合成-强.txt"
+      "text_file": "samples/synthetic/96-数据分析-合成-强.txt"
     },
     {
       "sample_id": "S052",
@@ -676,7 +676,7 @@
       "source_group": "97-设计-合成-中",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\97-设计-合成-中.txt"
+      "text_file": "samples/synthetic/97-设计-合成-中.txt"
     },
     {
       "sample_id": "S053",
@@ -686,7 +686,7 @@
       "source_group": "98-财务-合成-弱",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\98-财务-合成-弱.txt"
+      "text_file": "samples/synthetic/98-财务-合成-弱.txt"
     },
     {
       "sample_id": "S054",
@@ -696,7 +696,7 @@
       "source_group": "99-后端开发-合成-强",
       "provenance": "synthetic",
       "data_sensitivity": "synthetic_fixture",
-      "text_file": "samples\\synthetic\\99-后端开发-合成-强.txt"
+      "text_file": "samples/synthetic/99-后端开发-合成-强.txt"
     }
   ],
   "counts": {

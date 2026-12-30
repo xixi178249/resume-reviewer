@@ -96,7 +96,8 @@ class ContractTest(unittest.TestCase):
             errors = schema_errors(le.build(text, "后端开发工程师"))
             self.assertEqual(errors, [], f"{name} 不符合 v1.8 契约：{errors}")
             checked += 1
-        self.assertGreaterEqual(checked, 4)
+        # samples/txt 是本地真实样本，.gitignore 忽略，CI 上没有；三份内置用例每次都会跑
+        self.assertGreaterEqual(checked, 3)
 
     def test_eligible_for_every_kind_of_resume(self):
         """任何一份简历都要能出报告：本地模式不该像模型那样因为'问题太少'被拒。"""
