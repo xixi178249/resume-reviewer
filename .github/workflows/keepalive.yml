@@ -9,6 +9,12 @@ name: keepalive（云实例保活）
 # 想关掉它就删掉这个文件，或把 cron 注释掉。
 #
 # 这个 job 不碰代码、不跑测试，失败也不影响 CI 的 test / deploy job。
+#
+# 2026-12-30：onrender.com 前面多了 Cloudflare 的人机校验（managed challenge），
+# curl 会直接拿到 HTTP 429 + 「Just a moment...」页面——那是校验页，不是服务挂了。
+# 浏览器能自己过校验（实测返回 version 2.11.0），但旧脚本把 429 当失败，于是
+# 每跑一次就发一封 “Run failed” 邮件。现在先 curl 快试；拿到挑战页就改用 runner
+# 自带的 Chrome 无头模式把 JS 校验跑过去，只有真的拿不到 {"ok": true} 才报红。
 on:
   schedule:
     # UTC。改成每 10 分钟一次（GitHub 的定时任务不允许比 5 分钟更密）
@@ -24,7 +30,7 @@ jobs:
   ping:
     name: 打一次 /api/health
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: 保活
         env:
@@ -34,21 +40,44 @@ jobs:
           set -u
           url="${SITE_URL%/}/api/health"
           echo "GET $url"
-          # 最多试 3 次：免费实例刚从休眠里起来时，第一个请求会一直挂着直到冷启动完成，
-          # 单次超时给足 90 秒；前两次失败不算失败，第三次还不行才报红。
+          chrome="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
+          dom="$RUNNER_TEMP/health.html"
+
+          # 最多试 3 次：免费实例刚从休眠里起来时，第一个请求会一直挂着直到冷启动完成。
           for attempt in 1 2 3; do
-            body="$(curl -sS --max-time 90 -w '\n%{http_code}' "$url" || true)"
-            code="$(printf '%s' "$body" | tail -n1)"
-            json="$(printf '%s' "$body" | sed '$d')"
-            echo "第 $attempt 次：HTTP $code"
-            if [ "$code" = "200" ]; then
-              echo "$json" | head -c 400
+            # ① curl 快试：没被人机校验挡住时，0.1 秒就能拿到 200
+            resp="$(curl -sS --max-time 90 -w '\n%{http_code}' "$url" 2>/dev/null || true)"
+            code="$(printf '%s' "$resp" | tail -n1)"
+            body="$(printf '%s' "$resp" | sed '$d')"
+            echo "第 $attempt 次 curl：HTTP $code"
+            if printf '%s' "$body" | grep -Eq '"ok"[[:space:]]*:[[:space:]]*true'; then
+              printf '%s' "$body" | head -c 400
               echo
               # 只做「醒着」判断，不校验版本号：版本落后是部署的事，不该让保活 job 变红
               echo "OK：实例是醒着的"
               exit 0
             fi
+
+            # ② curl 被人机校验挡住了（429 / Cf-Mitigated: challenge），
+            #    改用 runner 自带的 Chrome 无头模式执行 JS 校验，拿应用真正的响应
+            if [ -n "$chrome" ]; then
+              rm -f "$dom"
+              echo "改用无头 Chrome 过校验……"
+              timeout 110 "$chrome" --headless=new --disable-gpu --no-sandbox \
+                --disable-dev-shm-usage --virtual-time-budget=60000 \
+                --dump-dom "$url" > "$dom" 2>/dev/null || true
+              if grep -Eq '"ok"[[:space:]]*:[[:space:]]*true' "$dom" 2>/dev/null; then
+                head -c 400 "$dom"
+                echo
+                echo "OK：实例是醒着的（无头 Chrome 过了人机校验）"
+                exit 0
+              fi
+              echo "第 $attempt 次 Chrome 也没拿到 ok=true"
+            else
+              echo "runner 上没有 Chrome，跳过这一次"
+            fi
+
             sleep 20
           done
-          echo "::error::连续 3 次没拿到 200，实例可能休眠失败或服务挂了；去 Render 控制台看一眼。"
+          echo "::error::连续 3 次没拿到 /api/health 的 ok=true，实例可能休眠失败或服务挂了；去 Render 控制台看一眼。"
           exit 1
