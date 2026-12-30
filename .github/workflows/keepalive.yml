@@ -15,10 +15,11 @@ name: keepalive（云实例保活）
 # 浏览器能自己过校验（实测返回 version 2.11.0），但旧脚本把 429 当失败，于是
 # 每跑一次就发一封 “Run failed” 邮件。现在先 curl 快试；拿到挑战页就改用 runner
 # 自带的 Chrome 无头模式把 JS 校验跑过去，只有真的拿不到 {"ok": true} 才报红。
+#
+# 2026-12-30 晚：定时保活已迁到 Cloudflare Workers Cron（workers/keepalive，
+# 每 10 分钟一次，日志 + 最近一次结果存在 Worker 的 KV 里）。GitHub 的 schedule
+# 经常被推迟数小时，所以这里不再定时跑，只保留手动触发用于排查。
 on:
-  schedule:
-    # UTC。改成每 10 分钟一次（GitHub 的定时任务不允许比 5 分钟更密）
-    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 # 同一时间只跑一个，避免手动触发与定时撞在一起

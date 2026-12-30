@@ -1,0 +1,22 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "resume-reviewer-keepalive",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "triggers": {
+    "crons": ["*/10 * * * *"]
+  },
+  "vars": {
+    "SITE_URL": "https://resume-reviewer-x3pf.onrender.com"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "KEEPALIVE_STATE",
+      "id": "a3bd2e5db39543608008c435a51d0936"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
